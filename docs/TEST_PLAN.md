@@ -17,7 +17,7 @@ CI unit tests cover room rules, ten-member capacity, membership removal, and cha
 | TC-11 | Network recovery | Basic host-disconnect recovery implemented; transient Wi-Fi interruption not validated | Session recovers after a supported host reconnect or reports a clear failure |
 | TC-12 | Host loss | Basic deterministic handover implemented; device test pending | New coordinator is elected and room state is restored after heartbeat timeout |
 | TC-13 | Security | Partial | Media is encrypted and unauthorized room/signaling targets are rejected; signaling WebSocket is still cleartext on the LAN |
-| TC-14 | Six-device soak | Not validated | Stable session under sustained use; record battery, heat, latency and packet loss |
+| TC-14 | Ten-device soak | Not validated | Stable session under sustained use; record battery, heat, latency and packet loss |
 | TC-15 | QR invitation | Implemented; device test pending | Host QR opens the app on a second device and pre-fills host, port and token |
 | TC-16 | Share-link invitation | Implemented; device test pending | Shared custom-scheme link opens the app where the receiving app recognizes it; name is still required before Join |
 | TC-17 | Participant roster | Implemented; device test pending | Roster reflects live join/leave changes, host role, channel, and connected presence |
