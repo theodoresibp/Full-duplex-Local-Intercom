@@ -2,7 +2,7 @@
 
 ## Scope
 
-Native Android application for a private Wi-Fi LAN. A room has at most six participants, including the host, and five logical audio channels.
+Native Android application for a private Wi-Fi LAN. A room has at most ten participants, including the host, and five logical audio channels.
 
 ## Implemented components
 
@@ -17,7 +17,7 @@ Room database persistence, DataStore preferences, QR join, explicit room epochs,
 
 ## Audio topology
 
-For six participants, each device has up to five peer connections. Each participant publishes one mono audio track to peers. PTT gates the local outgoing microphone track; remote tracks are enabled only for the locally selected channel. Multiple outgoing speakers are allowed simultaneously, so this is full duplex rather than a half-duplex floor-control system.
+For ten participants, each device has up to nine peer connections. Each participant publishes one mono audio track to peers. PTT gates the local outgoing microphone track; remote tracks are enabled only for the locally selected channel. Multiple outgoing speakers are allowed simultaneously, so this is full duplex rather than a half-duplex floor-control system.
 
 The host manages membership, channel state, and signaling but does not mix or relay media. This avoids making the host a bandwidth bottleneck, at the cost of mesh bandwidth and connection count.
 
@@ -51,7 +51,7 @@ This is a best-effort handover, not seamless failover. It depends on multicast d
 
 ## Initial quality targets (not yet measured)
 
-- 6 participants per room.
+- 10 participants per room.
 - 5 default channels.
 - LAN discovery under 5 seconds where multicast is supported.
 - Channel switching under 1 second.
