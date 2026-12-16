@@ -28,15 +28,15 @@ class RoomRulesTest {
     }
 
     @Test
-    fun hostCanAcceptAtMostFiveAdditionalMembers() {
+    fun hostCanAcceptAtMostNineAdditionalMembers() {
         assertTrue(RoomRules.canAcceptMember(1))
-        assertTrue(RoomRules.canAcceptMember(5))
-        assertFalse(RoomRules.canAcceptMember(6))
+        assertTrue(RoomRules.canAcceptMember(9))
+        assertFalse(RoomRules.canAcceptMember(10))
         assertFalse(RoomRules.canAcceptMember(0))
     }
 
     @Test
-    fun concurrentJoinAttemptsNeverExceedSixMembersIncludingHost() = runBlocking {
+    fun concurrentJoinAttemptsNeverExceedTenMembersIncludingHost() = runBlocking {
         val roster = RoomRoster(hostMember())
         val results = withContext(Dispatchers.Default) {
             (1..32).map { index ->
@@ -46,7 +46,7 @@ class RoomRulesTest {
             }.awaitAll()
         }
 
-        assertEquals(5, results.count { it != null })
+        assertEquals(9, results.count { it != null })
         val members = roster.snapshot()
         assertEquals(RoomRules.MAX_MEMBERS, members.size)
         assertTrue(members.first().isHost)
