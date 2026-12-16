@@ -1,13 +1,13 @@
 # Test Plan
 
-CI unit tests cover room rules, six-member capacity, membership removal, and channel roster updates. The following acceptance scenarios still require physical-device validation unless marked otherwise.
+CI unit tests cover room rules, ten-member capacity, membership removal, and channel roster updates. The following acceptance scenarios still require physical-device validation unless marked otherwise.
 
 | ID | Scenario | Implementation status | Expected result |
 |---|---|---|---|
 | TC-01 | Create room | Implemented | Any participant can create a room and becomes coordinator |
 | TC-02 | Discover room | Implemented; device test pending | Nearby room appears over LAN when NSD multicast is available |
 | TC-03 | Fallback join | Implemented; device test pending | Manual IP/port join works when multicast discovery is blocked |
-| TC-04 | Capacity | Implemented; unit tested | Sixth participant joins; seventh is rejected cleanly |
+| TC-04 | Capacity | Implemented; unit tested | Tenth participant joins; eleventh is rejected cleanly |
 | TC-05 | Full duplex | Implemented in WebRTC mesh; device test pending | At least two participants transmit and are heard simultaneously |
 | TC-06 | PTT | Implemented in UI/audio track; device test pending | Local microphone is sent only while PTT is active |
 | TC-07 | Channel isolation | Implemented as receiver-side track gating; device test pending | Only the selected channel is played |
@@ -31,7 +31,7 @@ CI unit tests cover room rules, six-member capacity, membership removal, and cha
 - Repeat with multicast blocked to verify manual-IP fallback.
 - Bluetooth headsets from different vendors and button behaviors.
 - Screen on/off, app backgrounded, Bluetooth reconnect, audio focus interruption.
-- Test with two devices first, then add devices up to six.
+- Test with two devices first, then add devices up to ten.
 
 ## Metrics
 
