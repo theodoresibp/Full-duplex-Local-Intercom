@@ -4,13 +4,13 @@ Last updated: 2026-11-23
 
 ## Purpose
 
-Native Android LAN intercom for up to 6 participants per room. It must work over an ordinary Wi-Fi router without internet access. Any participant can create a room and become host. Audio is full duplex: multiple participants can speak simultaneously; push-to-talk gates each participant's own microphone transmission.
+Native Android LAN intercom for up to 10 participants per room. It must work over an ordinary Wi-Fi router without internet access. Any participant can create a room and become host. Audio is full duplex: multiple participants can speak simultaneously; push-to-talk gates each participant's own microphone transmission.
 
 ## Product requirements
 
 - Android only; Kotlin, Jetpack Compose, MVVM / clean architecture.
 - Minimum Android 10 (API 29).
-- Up to 6 participants including host.
+- Up to 10 participants including host.
 - LAN room discovery with Android NSD/mDNS; manual IP/port fallback.
 - Embedded Ktor WebSocket server on the current host for room membership and WebRTC signaling only.
 - WebRTC P2P mesh audio using Opus and DTLS-SRTP; host does not relay or mix audio.
