@@ -3,7 +3,7 @@
 ## Implemented audio path
 
 - WebRTC Android SDK from Maven Central.
-- One PeerConnection per remote participant, up to five connections on a six-person room.
+- One PeerConnection per remote participant, up to nine connections on a ten-person room.
 - Mono audio track published directly to every peer; no audio relay or mixer on the room host.
 - WebRTC's built-in Opus audio codec and DTLS-SRTP media protection.
 - No STUN/TURN servers. Peer connections are configured for same-LAN host candidates and prefer Wi-Fi interfaces.
@@ -34,4 +34,4 @@ The active session runs while the microphone foreground service is active. A per
 
 ## Performance validation
 
-Measure end-to-end latency, packet loss, jitter, CPU, battery, and thermal behavior with two through six physical Android devices. Treat 150–250 ms as an initial target, not a guarantee.
+Measure end-to-end latency, packet loss, jitter, CPU, battery, and thermal behavior with two through ten physical Android devices. Treat 150–250 ms as an initial target, not a guarantee.

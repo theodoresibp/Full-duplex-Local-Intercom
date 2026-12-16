@@ -3,7 +3,7 @@ package com.localintercom.app.domain.model
 import java.security.MessageDigest
 
 object RoomRules {
-    const val MAX_MEMBERS = 6
+    const val MAX_MEMBERS = 10
     const val MIN_DISPLAY_NAME_LENGTH = 2
     const val MAX_DISPLAY_NAME_LENGTH = 24
     const val MIN_ROOM_NAME_LENGTH = 2

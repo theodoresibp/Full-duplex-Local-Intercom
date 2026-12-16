@@ -205,7 +205,7 @@ internal class KtorRoomServer(
                     val member = RoomMember(UUID.randomUUID().toString(), displayName, isHost = false)
                     val change = roster.tryAdd(member)
                     if (change == null) {
-                        JoinResult.Rejected("room_full", "This room is full (6/6).")
+                        JoinResult.Rejected("room_full", "This room is full (10/10).")
                     } else {
                         rosterMemberId = member.id
                         val socketClient = ClientSocket(socket)

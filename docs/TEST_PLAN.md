@@ -1,13 +1,13 @@
 # Test Plan
 
-CI unit tests cover room rules, six-member capacity, membership removal, and channel roster updates. The following acceptance scenarios still require physical-device validation unless marked otherwise.
+CI unit tests cover room rules, ten-member capacity, membership removal, and channel roster updates. The following acceptance scenarios still require physical-device validation unless marked otherwise.
 
 | ID | Scenario | Implementation status | Expected result |
 |---|---|---|---|
 | TC-01 | Create room | Implemented | Any participant can create a room and becomes coordinator |
 | TC-02 | Discover room | Implemented; device test pending | Nearby room appears over LAN when NSD multicast is available |
 | TC-03 | Fallback join | Implemented; device test pending | Manual IP/port join works when multicast discovery is blocked |
-| TC-04 | Capacity | Implemented; unit tested | Sixth participant joins; seventh is rejected cleanly |
+| TC-04 | Capacity | Implemented; unit tested | Tenth participant joins; eleventh is rejected cleanly |
 | TC-05 | Full duplex | Implemented in WebRTC mesh; device test pending | At least two participants transmit and are heard simultaneously |
 | TC-06 | PTT | Implemented in UI/audio track; device test pending | Local microphone is sent only while PTT is active |
 | TC-07 | Channel isolation | Implemented as receiver-side track gating; device test pending | Only the selected channel is played |
@@ -17,7 +17,7 @@ CI unit tests cover room rules, six-member capacity, membership removal, and cha
 | TC-11 | Network recovery | Basic host-disconnect recovery implemented; transient Wi-Fi interruption not validated | Session recovers after a supported host reconnect or reports a clear failure |
 | TC-12 | Host loss | Basic deterministic handover implemented; device test pending | New coordinator is elected and room state is restored after heartbeat timeout |
 | TC-13 | Security | Partial | Media is encrypted and unauthorized room/signaling targets are rejected; signaling WebSocket is still cleartext on the LAN |
-| TC-14 | Six-device soak | Not validated | Stable session under sustained use; record battery, heat, latency and packet loss |
+| TC-14 | Ten-device soak | Not validated | Stable session under sustained use; record battery, heat, latency and packet loss |
 | TC-15 | QR invitation | Implemented; device test pending | Host QR opens the app on a second device and pre-fills host, port and token |
 | TC-16 | Share-link invitation | Implemented; device test pending | Shared custom-scheme link opens the app where the receiving app recognizes it; name is still required before Join |
 | TC-17 | Participant roster | Implemented; device test pending | Roster reflects live join/leave changes, host role, channel, and connected presence |
@@ -31,7 +31,7 @@ CI unit tests cover room rules, six-member capacity, membership removal, and cha
 - Repeat with multicast blocked to verify manual-IP fallback.
 - Bluetooth headsets from different vendors and button behaviors.
 - Screen on/off, app backgrounded, Bluetooth reconnect, audio focus interruption.
-- Test with two devices first, then add devices up to six.
+- Test with two devices first, then add devices up to ten.
 
 ## Metrics
 

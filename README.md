@@ -1,6 +1,6 @@
 # Full-duplex Local Intercom
 
-Native Android intercom for a private Wi-Fi LAN, designed for up to six participants per room. No cloud service, account, STUN, or TURN server is required for the intended same-LAN setup.
+Native Android intercom for a private Wi-Fi LAN, designed for up to ten participants per room. No cloud service, account, STUN, or TURN server is required for the intended same-LAN setup.
 
 ## Implemented
 
@@ -8,7 +8,7 @@ Native Android intercom for a private Wi-Fi LAN, designed for up to six particip
 - Any device can create a room and become its host.
 - Embedded Ktor WebSocket server for room membership and signaling.
 - Android NSD/mDNS discovery, with manual IP/port join fallback.
-- Random 256-bit room session token; six participants maximum including host.
+- Random 256-bit room session token; ten participants maximum including host.
 - Host-generated QR invitation and shareable `localintercom://join` deep link; invite data pre-fills the manual join fields while still requiring a participant display name and an explicit Join tap.
 - Participant roster cards show display name, host role, current channel, and connected presence.
 - Local Intercom speech-wave launcher icon.
@@ -16,7 +16,7 @@ Native Android intercom for a private Wi-Fi LAN, designed for up to six particip
 - The host opens a local signaling connection too, so it participates in the same peer mesh as guests.
 
 ### Audio and channels
-- WebRTC peer-to-peer audio mesh: one direct connection per remote participant (up to five per device).
+- WebRTC peer-to-peer audio mesh: one direct connection per remote participant (up to nine per device).
 - Audio is sent directly between devices; the host does not relay or mix media.
 - DTLS-SRTP protects WebRTC media. ICE is configured without STUN/TURN for same-LAN host candidates.
 - Five logical channels: General, Team A, Team B, Security, and Emergency.
@@ -30,7 +30,7 @@ Native Android intercom for a private Wi-Fi LAN, designed for up to six particip
 
 - Room persistence, account identity, microphone level metering, per-participant speaking activity, incoming audio metering, and a standalone microphone test are not yet implemented. QR invitations and custom-scheme deep links are now implemented in the host UI; physical scan/open validation remains pending.
 - Toggle-to-talk fallback for headsets that do not expose reliable press/release events.
-- Physical validation on two through six Android devices, including host handover, screen-off operation, Bluetooth reconnect, latency, packet loss, battery, and thermal behavior.
+- Physical validation on two through ten Android devices, including host handover, screen-off operation, Bluetooth reconnect, latency, packet loss, battery, and thermal behavior.
 - CI build/test status is not a substitute for real-device audio testing.
 
 A basic deterministic host handover is implemented: clients monitor the host heartbeat, elect participants in stable member-ID order, restore the room roster on the elected device, and reconnect through NSD. This flow is not yet physically validated and depends on local multicast discovery.

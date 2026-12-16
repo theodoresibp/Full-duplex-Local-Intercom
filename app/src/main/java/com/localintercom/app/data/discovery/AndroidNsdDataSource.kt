@@ -36,8 +36,8 @@ internal class AndroidNsdDataSource(context: Context) {
                 setAttribute("name", room.roomName)
                 setAttribute("host", room.hostName)
                 setAttribute("count", room.members.size.toString())
-                setAttribute("max", "6")
-                setAttribute("status", if (room.members.size >= 6) "full" else "open")
+                setAttribute("max", RoomRules.MAX_MEMBERS.toString())
+                setAttribute("status", if (room.members.size >= RoomRules.MAX_MEMBERS) "full" else "open")
             }
             suspendCancellableCoroutine { continuation ->
                 val listener = object : NsdManager.RegistrationListener {

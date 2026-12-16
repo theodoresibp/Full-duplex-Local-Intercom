@@ -54,7 +54,7 @@ The current mesh uses one PeerConnection per remote participant. The peer with t
 ## Validation and security
 
 - Display names: 2–24 characters; room names: 2–32 characters.
-- Maximum six active participants, including the host.
+- Maximum ten active participants, including the host.
 - Session tokens contain 256 bits of randomness and are checked before a guest is accepted.
 - Manual joins still require the session token.
 - WebSocket signaling currently uses cleartext `ws://`; the session token and signaling data can be observed by an attacker with access to the LAN. Use only a trusted, WPA-protected local network and do not expose the port externally.
