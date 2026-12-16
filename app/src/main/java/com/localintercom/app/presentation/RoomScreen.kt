@@ -288,7 +288,7 @@ private fun ActiveRoomScreen(room: RoomSession, state: RoomScreenState, viewMode
         Text("Connection: ${room.connectionStatus.label()}", style = MaterialTheme.typography.titleMedium)
         Text("Host: ${room.hostName}")
         BluetoothPttModeSettings()
-        Text("Members: ${room.members.size}/6 · ${room.status.label()}")
+        Text("Members: ${room.members.size}/10 · ${room.status.label()}")
         Text("Host address: ${room.hostAddress.endpoint(room.port)}", style = MaterialTheme.typography.bodyMedium)
         Text(state.discoveryState.message, style = MaterialTheme.typography.bodySmall)
 
