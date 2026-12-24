@@ -59,6 +59,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.localintercom.app.data.audio.AudioProcessingSettings
 import com.localintercom.app.domain.model.DiscoveredRoom
 import com.localintercom.app.domain.model.IntercomChannels
 import com.localintercom.app.domain.model.RoomConnectionStatus
@@ -288,6 +289,7 @@ private fun ActiveRoomScreen(room: RoomSession, state: RoomScreenState, viewMode
         Text("Connection: ${room.connectionStatus.label()}", style = MaterialTheme.typography.titleMedium)
         Text("Host: ${room.hostName}")
         BluetoothPttModeSettings()
+        AudioProcessingSettingsPanel()
         Text("Members: ${room.members.size}/10 · ${room.status.label()}")
         Text("Host address: ${room.hostAddress.endpoint(room.port)}", style = MaterialTheme.typography.bodyMedium)
         Text(state.discoveryState.message, style = MaterialTheme.typography.bodySmall)
@@ -394,6 +396,69 @@ private fun ActiveRoomScreen(room: RoomSession, state: RoomScreenState, viewMode
     }
 }
 
+
+
+@Composable
+private fun AudioProcessingSettingsPanel() {
+    val context = LocalContext.current
+    var settings by remember {
+        mutableStateOf(AudioProcessingSettings.load(context))
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Audio processing", style = MaterialTheme.typography.titleMedium)
+        Text("Noise suppression helps reduce background noise. AGC keeps speech volume more consistent.", style = MaterialTheme.typography.bodySmall)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            FilterChip(
+                selected = settings.noiseSuppressionEnabled,
+                onClick = {
+                    settings = settings.copy(noiseSuppressionEnabled = true)
+                    AudioProcessingSettings.save(context, settings)
+                },
+                label = { Text("Noise reduction On") }
+            )
+            FilterChip(
+                selected = !settings.noiseSuppressionEnabled,
+                onClick = {
+                    settings = settings.copy(noiseSuppressionEnabled = false)
+                    AudioProcessingSettings.save(context, settings)
+                },
+                label = { Text("Off") }
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            FilterChip(
+                selected = settings.autoGainControlEnabled,
+                onClick = {
+                    settings = settings.copy(autoGainControlEnabled = true)
+                    AudioProcessingSettings.save(context, settings)
+                },
+                label = { Text("Auto gain On") }
+            )
+            FilterChip(
+                selected = !settings.autoGainControlEnabled,
+                onClick = {
+                    settings = settings.copy(autoGainControlEnabled = false)
+                    AudioProcessingSettings.save(context, settings)
+                },
+                label = { Text("Off") }
+            )
+        }
+        Text(
+            "Settings are saved on this phone and take effect after leaving and rejoining the room. Noise reduction strength is currently controlled by the Android/WebRTC audio engine; separate Low/Medium/High tuning is not exposed by this SDK.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
 
 @Composable
 private fun BluetoothPttModeSettings() {
