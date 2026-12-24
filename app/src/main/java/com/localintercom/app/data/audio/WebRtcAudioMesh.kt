@@ -57,14 +57,15 @@ internal class WebRtcAudioMesh(
 
     init {
         WebRtcRuntime.initialize(appContext)
+        val processingSettings = AudioProcessingSettings.load(appContext)
         audioDeviceModule = JavaAudioDeviceModule.builder(appContext)
             .setUseHardwareAcousticEchoCanceler(true)
-            .setUseHardwareNoiseSuppressor(true)
+            .setUseHardwareNoiseSuppressor(processingSettings.noiseSuppressionEnabled)
             .createAudioDeviceModule()
         factory = PeerConnectionFactory.builder()
             .setAudioDeviceModule(audioDeviceModule)
             .createPeerConnectionFactory()
-        audioSource = factory.createAudioSource(MediaConstraints())
+        audioSource = factory.createAudioSource(audioSourceConstraints(processingSettings))
         localAudioTrack = factory.createAudioTrack("local-audio-$localMemberId", audioSource).apply {
             setEnabled(false)
         }
@@ -321,6 +322,13 @@ internal class WebRtcAudioMesh(
                 }
             }, description)
         }
+    }
+
+    private fun audioSourceConstraints(settings: AudioProcessingSettings) = MediaConstraints().apply {
+        mandatory.add(MediaConstraints.KeyValuePair("googNoiseSuppression", settings.noiseSuppressionEnabled.toString()))
+        mandatory.add(MediaConstraints.KeyValuePair("googAutoGainControl", settings.autoGainControlEnabled.toString()))
+        mandatory.add(MediaConstraints.KeyValuePair("googEchoCancellation", "true"))
+        mandatory.add(MediaConstraints.KeyValuePair("googHighpassFilter", "true"))
     }
 
     private fun audioConstraints() = MediaConstraints().apply {
