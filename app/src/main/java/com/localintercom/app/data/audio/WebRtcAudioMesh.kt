@@ -60,7 +60,7 @@ internal class WebRtcAudioMesh(
         val processingSettings = AudioProcessingSettings.load(appContext)
         audioDeviceModule = JavaAudioDeviceModule.builder(appContext)
             .setUseHardwareAcousticEchoCanceler(true)
-            .setUseHardwareNoiseSuppressor(processingSettings.noiseSuppressionEnabled)
+            .setUseHardwareNoiseSuppressor(false)
             .createAudioDeviceModule()
         factory = PeerConnectionFactory.builder()
             .setAudioDeviceModule(audioDeviceModule)
