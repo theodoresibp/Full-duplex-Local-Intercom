@@ -11,8 +11,36 @@ android {
         applicationId = "com.localintercom.app"
         minSdk = 29
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
+    }
+
+    // Release signing credentials come from the environment (CI secrets or a
+    // local shell), never from the repository. Without them the release
+    // build stays unsigned and only the debug build is installable.
+    signingConfigs {
+        create("release") {
+            val keystorePath = System.getenv("MGONAIR_KEYSTORE_PATH")
+            if (!keystorePath.isNullOrBlank()) {
+                storeFile = file(keystorePath)
+                storePassword = System.getenv("MGONAIR_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("MGONAIR_KEY_ALIAS") ?: "mgonair"
+                keyPassword = System.getenv("MGONAIR_KEY_PASSWORD")
+                    ?: System.getenv("MGONAIR_KEYSTORE_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            // R8 stays off until a release build has been device-tested with
+            // it; WebRTC/Ktor reflection rules need validation first.
+            isMinifyEnabled = false
+            isShrinkResources = false
+            if (!System.getenv("MGONAIR_KEYSTORE_PATH").isNullOrBlank()) {
+                signingConfig = signingConfigs.getByName("release")
+            }
+        }
     }
 
     buildFeatures { compose = true }

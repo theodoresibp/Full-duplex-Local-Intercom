@@ -40,6 +40,29 @@ jobs:
       - name: Run unit tests and assemble debug APK
         run: gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug --stacktrace
 
+      - name: Assemble signed release APK
+        env:
+          MGONAIR_KEYSTORE_BASE64: ${{ secrets.MGONAIR_KEYSTORE_BASE64 }}
+          MGONAIR_KEYSTORE_PASSWORD: ${{ secrets.MGONAIR_KEYSTORE_PASSWORD }}
+          MGONAIR_KEY_ALIAS: ${{ secrets.MGONAIR_KEY_ALIAS }}
+          MGONAIR_KEY_PASSWORD: ${{ secrets.MGONAIR_KEY_PASSWORD }}
+        run: |
+          if [ -z "$MGONAIR_KEYSTORE_BASE64" ]; then
+            echo "Release signing secrets not configured; skipping release build."
+            exit 0
+          fi
+          echo "$MGONAIR_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/mgonair-release.jks"
+          export MGONAIR_KEYSTORE_PATH="$RUNNER_TEMP/mgonair-release.jks"
+          gradle --no-daemon :app:assembleRelease --stacktrace
+
+      - name: Upload release APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: mgonair-release-apk
+          path: app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: ignore
+          retention-days: 30
+
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
