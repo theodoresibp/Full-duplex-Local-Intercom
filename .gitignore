@@ -33,3 +33,7 @@ replay_pid*
 /local.properties
 /build/
 /app/build/
+
+# MGOnAir PC host
+/server/node_modules/
+/server/certs/
