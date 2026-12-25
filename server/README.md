@@ -14,6 +14,15 @@ mati, peserta Android tetap bisa menjalankan host election seperti biasa.
 
 ## Menjalankan di PC Windows
 
+Cara tercepat: klik kanan **`setup-windows.bat` → Run as administrator**.
+Script itu memasang Node.js dan mkcert bila belum ada, menjalankan
+`npm install`, membuat sertifikat HTTPS untuk IP LAN PC, menyalin
+`rootCA.pem` ke `certs\` untuk dipasang di iPhone, dan membuka firewall
+port 8788/8789. Ulangi script ini kalau IP LAN PC berubah. Setelah itu
+double-click `start-windows.bat` untuk menjalankan server.
+
+Manual, kalau mau langkah demi langkah:
+
 1. Install [Node.js](https://nodejs.org) (versi 18+).
 2. Siapkan sertifikat HTTPS (wajib supaya mikrofon Safari jalan, lihat di bawah).
 3. Double-click `start-windows.bat`, atau dari terminal:
