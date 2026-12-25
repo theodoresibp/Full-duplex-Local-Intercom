@@ -150,7 +150,7 @@ private fun RoomSetupScreen(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("Local Intercom", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+        Text("MGOnAir", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         Text("Create a room or join a room on your local Wi-Fi network.")
 
         OutlinedTextField(
@@ -320,17 +320,17 @@ private fun ActiveRoomScreen(room: RoomSession, state: RoomScreenState, viewMode
                     Button(
                         onClick = {
                             val invite = """
-                                Join "${room.roomName}" on Local Intercom.
+                                Join "${room.roomName}" on MGOnAir.
 
                                 Open this invitation link:
                                 $inviteLink
 
                                 Connect to the same Wi-Fi, open the link, enter your display name, then tap Join.
-                                If the link does not open automatically, use the QR code while Local Intercom is installed.
+                                If the link does not open automatically, use the QR code while MGOnAir is installed.
                             """.trimIndent()
                             val sendIntent = Intent(Intent.ACTION_SEND).apply {
                                 type = "text/plain"
-                                putExtra(Intent.EXTRA_SUBJECT, "Local Intercom invitation: ${room.roomName}")
+                                putExtra(Intent.EXTRA_SUBJECT, "MGOnAir invitation: ${room.roomName}")
                                 putExtra(Intent.EXTRA_TEXT, invite)
                             }
                             context.startActivity(Intent.createChooser(sendIntent, "Share room invitation"))
@@ -654,7 +654,7 @@ private fun RoomInviteQrCode(value: String) {
             ) {
                 Image(
                     bitmap = bitmap.asImageBitmap(),
-                    contentDescription = "QR code for joining this Local Intercom room",
+                    contentDescription = "QR code for joining this MGOnAir room",
                     modifier = Modifier.padding(12.dp).height(224.dp),
                     contentScale = ContentScale.Fit
                 )

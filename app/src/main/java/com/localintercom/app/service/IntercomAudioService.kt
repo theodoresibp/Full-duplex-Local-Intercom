@@ -219,7 +219,7 @@ class IntercomAudioService : Service() {
                 "Intercom session",
                 NotificationManager.IMPORTANCE_LOW
             ).apply {
-                description = "Keeps the active local intercom session available while the screen is off."
+                description = "Keeps the active MGOnAir session available while the screen is off."
                 setShowBadge(false)
             }
             getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
@@ -238,7 +238,7 @@ class IntercomAudioService : Service() {
         }
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
-            .setContentTitle("Local Intercom active")
+            .setContentTitle("MGOnAir active")
             .setContentText("Listening on the selected channel")
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setPriority(NotificationCompat.PRIORITY_LOW)
