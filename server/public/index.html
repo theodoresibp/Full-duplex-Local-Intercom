@@ -83,12 +83,14 @@
 <button id="ptt" class="hidden">TAHAN<small>untuk bicara</small></button>
 
 <div class="row hidden" id="roomActions">
-  <button class="ghost" id="lockBtn">Kunci mic: mati</button>
+  <button class="ghost" id="lockBtn">Mode Auto: mati</button>
   <button class="ghost" id="leaveBtn">Keluar</button>
 </div>
 
 <p class="hint hidden" id="hint">Biarkan halaman ini terbuka dan layar menyala selama bertugas.
-Suara hanya terdengar dari peserta di channel yang sama.</p>
+Suara hanya terdengar dari peserta di channel yang sama. Mode Auto membuat mic selalu
+terbuka tanpa menahan tombol; pakai earphone supaya tidak feedback. Peredam suara latar
+dan voice gate aktif otomatis.</p>
 
 <script>
 'use strict';
@@ -113,7 +115,14 @@ let myChannel = 'general';
 let members = [];
 let localStream = null;
 let micTrack = null;
-let micLocked = false;
+let micLocked = localStorage.getItem('mgonair-auto') === '1';
+// Voice gate state, mirroring the Android app: background sound below the
+// speech threshold mutes the track, speech reopens it immediately.
+let gateOpen = true;
+let noiseFloorDb = -60;
+let lastSpeechAt = 0;
+let analyser = null;
+let gateTimer = null;
 let pttHeld = false;
 let wakeLock = null;
 let reconnectAttempts = 0;
@@ -175,9 +184,43 @@ function applyListening() {
 
 function applyMic() {
   const talking = micLocked || pttHeld;
-  if (micTrack) micTrack.enabled = talking;
+  if (micTrack) micTrack.enabled = talking && gateOpen;
   els.ptt.classList.toggle('talking', talking);
   els.ptt.firstChild.textContent = talking ? 'BICARA' : 'TAHAN';
+}
+
+function startVoiceGate(stream) {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    // Analyse a clone so muting the sent track never starves the gate.
+    const source = ctx.createMediaStreamSource(new MediaStream([stream.getAudioTracks()[0].clone()]));
+    analyser = ctx.createAnalyser();
+    analyser.fftSize = 1024;
+    source.connect(analyser);
+  } catch { return; }
+  const buffer = new Float32Array(analyser.fftSize);
+  gateTimer = setInterval(() => {
+    if (!micLocked && !pttHeld) return;
+    analyser.getFloatTimeDomainData(buffer);
+    let sum = 0;
+    for (const sample of buffer) sum += sample * sample;
+    const rmsDb = 10 * Math.log10(sum / buffer.length + 1e-12);
+    const now = Date.now();
+    const openThreshold = Math.max(-46, noiseFloorDb + 10);
+    const closeThreshold = Math.max(-52, noiseFloorDb + 6);
+    if (rmsDb >= openThreshold) {
+      lastSpeechAt = now;
+      if (!gateOpen) { gateOpen = true; applyMic(); }
+    } else {
+      if (rmsDb < noiseFloorDb + 6) {
+        noiseFloorDb = Math.min(-45, Math.max(-70, noiseFloorDb * 0.995 + rmsDb * 0.005));
+      }
+      if (gateOpen && rmsDb < closeThreshold && now - lastSpeechAt > 450) {
+        gateOpen = false;
+        applyMic();
+      }
+    }
+  }, 50);
 }
 
 function ensurePeer(member) {
@@ -366,6 +409,11 @@ async function join() {
   }
   micTrack = localStream.getAudioTracks()[0];
   micTrack.enabled = false;
+  gateOpen = true;
+  lastSpeechAt = Date.now();
+  startVoiceGate(localStream);
+  els.lockBtn.textContent = `Mode Auto: ${micLocked ? 'nyala' : 'mati'}`;
+  applyMic();
   localStorage.setItem('mgonair-name', displayName);
   leaving = false;
   setStatus('Menyambung ke room…');
@@ -382,9 +430,9 @@ function leave(notifyServer = true) {
   if (wakeLock) wakeLock.release().catch(() => {});
   myId = null;
   members = [];
-  micLocked = false;
   pttHeld = false;
-  els.lockBtn.textContent = 'Kunci mic: mati';
+  if (gateTimer) { clearInterval(gateTimer); gateTimer = null; }
+  analyser = null;
   els.roomCard.classList.add('hidden');
   els.ptt.classList.add('hidden');
   els.roomActions.classList.add('hidden');
@@ -397,7 +445,10 @@ els.joinBtn.onclick = join;
 els.leaveBtn.onclick = () => leave(true);
 els.lockBtn.onclick = () => {
   micLocked = !micLocked;
-  els.lockBtn.textContent = `Kunci mic: ${micLocked ? 'nyala' : 'mati'}`;
+  localStorage.setItem('mgonair-auto', micLocked ? '1' : '0');
+  els.lockBtn.textContent = `Mode Auto: ${micLocked ? 'nyala' : 'mati'}`;
+  gateOpen = true;
+  lastSpeechAt = Date.now();
   applyMic();
 };
 els.ptt.addEventListener('pointerdown', (event) => {
