@@ -4,7 +4,11 @@ import android.Manifest
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.net.Uri
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
+import android.widget.Toast
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.compose.foundation.Image
@@ -315,6 +319,14 @@ private fun ActiveRoomScreen(room: RoomSession, state: RoomScreenState, viewMode
                     RoomInviteQrCode(inviteLink)
                     Text("Invitation link", style = MaterialTheme.typography.labelMedium)
                     SelectionContainer { Text(inviteLink, style = MaterialTheme.typography.bodySmall) }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = {
+                            copyToClipboard(context, "MGOnAir session token", room.joinToken.orEmpty())
+                        }) { Text("Copy token") }
+                        Button(onClick = {
+                            copyToClipboard(context, "MGOnAir invitation link", inviteLink)
+                        }) { Text("Copy link") }
+                    }
                     Text("Session token", style = MaterialTheme.typography.labelMedium)
                     SelectableToken(room.joinToken.orEmpty())
                     Button(
@@ -326,7 +338,11 @@ private fun ActiveRoomScreen(room: RoomSession, state: RoomScreenState, viewMode
                                 $inviteLink
 
                                 Connect to the same Wi-Fi, open the link, enter your display name, then tap Join.
-                                If the link does not open automatically, use the QR code while MGOnAir is installed.
+                                If the link is not clickable (for example in WhatsApp), open MGOnAir and join manually:
+                                Host IP: ${room.hostAddress}
+                                Port: ${room.port}
+                                Session token: ${room.joinToken.orEmpty()}
+                                Or scan the QR code shown on the host device.
                             """.trimIndent()
                             val sendIntent = Intent(Intent.ACTION_SEND).apply {
                                 type = "text/plain"
@@ -506,12 +522,24 @@ private fun BluetoothPttModeSettings() {
                 },
                 label = { Text("Toggle") }
             )
+            FilterChip(
+                selected = selectedMode == IntercomAudioService.BLUETOOTH_PTT_MODE_AUTO,
+                onClick = {
+                    selectedMode = IntercomAudioService.BLUETOOTH_PTT_MODE_AUTO
+                    IntercomAudioService.setBluetoothPttMode(context, selectedMode)
+                },
+                label = { Text("Auto") }
+            )
         }
         Text(
-            if (selectedMode == IntercomAudioService.BLUETOOTH_PTT_MODE_PRESS_HOLD) {
-                "Hold the headset button to talk; release it to mute."
-            } else {
-                "Press once to talk; press again to mute."
+            when (selectedMode) {
+                IntercomAudioService.BLUETOOTH_PTT_MODE_PRESS_HOLD ->
+                    "Hold the headset button to talk; release it to mute."
+                IntercomAudioService.BLUETOOTH_PTT_MODE_TOGGLE ->
+                    "Press once to talk; press again to mute."
+                else ->
+                    "Auto: microphone stays on while you are in the room, no button needed. " +
+                        "Works with the app minimized. Use earphones to avoid feedback."
             },
             style = MaterialTheme.typography.bodySmall
         )
@@ -567,6 +595,12 @@ private fun MappingRow(context: android.content.Context, action: String, label: 
     }
 }
 
+
+private fun copyToClipboard(context: Context, label: String, value: String) {
+    val clipboard = context.getSystemService(ClipboardManager::class.java)
+    clipboard?.setPrimaryClip(ClipData.newPlainText(label, value))
+    Toast.makeText(context, "$label copied", Toast.LENGTH_SHORT).show()
+}
 
 private fun actionLabel(action: String): String = when (action) {
     IntercomAudioService.ACTION_PTT -> "PTT"
