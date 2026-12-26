@@ -14,6 +14,7 @@ import android.media.AudioDeviceInfo
 import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.media.session.MediaSession
+import android.media.session.PlaybackState
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -76,7 +77,13 @@ class IntercomAudioService : Service() {
             audioFocusRequest = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
                 .setAudioAttributes(attributes)
                 .setOnAudioFocusChangeListener { change ->
-                    if (change <= AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) pttCallback?.invoke(false)
+                    if (change <= AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
+                        pttCallback?.invoke(false)
+                    } else if (change == AudioManager.AUDIOFOCUS_GAIN &&
+                        getBluetoothPttMode(this) == BLUETOOTH_PTT_MODE_AUTO
+                    ) {
+                        pttCallback?.invoke(true)
+                    }
                 }
                 .build()
             audioManager.requestAudioFocus(audioFocusRequest!!)
@@ -166,6 +173,9 @@ class IntercomAudioService : Service() {
                         return true
                     }
 
+                    if (getBluetoothPttMode(this@IntercomAudioService) == BLUETOOTH_PTT_MODE_AUTO) {
+                        return true
+                    }
                     val isDefaultPttKey = pttKey == KeyEvent.KEYCODE_HEADSETHOOK && event.keyCode in DEFAULT_PTT_KEYS
                     if (event.keyCode != pttKey && !isDefaultPttKey) return super.onMediaButtonEvent(mediaButtonIntent)
                     when (event.action) {
@@ -178,6 +188,7 @@ class IntercomAudioService : Service() {
                                 } else {
                                     pttCallback?.invoke(true)
                                 }
+                                updatePlaybackState()
                             }
                         }
                         KeyEvent.ACTION_UP -> {
@@ -185,31 +196,106 @@ class IntercomAudioService : Service() {
                             if (getBluetoothPttMode(this@IntercomAudioService) == BLUETOOTH_PTT_MODE_PRESS_HOLD) {
                                 pttCallback?.invoke(false)
                             }
+                            updatePlaybackState()
                         }
                     }
                     return true
                 }
 
+                // Bluetooth earbuds usually send AVRCP transport commands
+                // (play/pause/next/previous) instead of raw key events, so
+                // these callbacks must feed button capture too, otherwise
+                // mapping never sees the press.
                 override fun onPlay() {
+                    if (getBluetoothPttMode(this@IntercomAudioService) == BLUETOOTH_PTT_MODE_AUTO &&
+                        !isCapturingButton()
+                    ) {
+                        return
+                    }
+                    if (isCapturingButton()) {
+                        captureButton(this@IntercomAudioService, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+                        return
+                    }
                     if (getBluetoothPttMode(this@IntercomAudioService) == BLUETOOTH_PTT_MODE_TOGGLE) {
                         headsetToggleActive = !headsetToggleActive
                         pttCallback?.invoke(headsetToggleActive)
                     } else {
                         pttCallback?.invoke(true)
                     }
+                    updatePlaybackState()
                 }
 
                 override fun onPause() {
+                    if (getBluetoothPttMode(this@IntercomAudioService) == BLUETOOTH_PTT_MODE_AUTO &&
+                        !isCapturingButton()
+                    ) {
+                        return
+                    }
+                    if (isCapturingButton()) {
+                        captureButton(this@IntercomAudioService, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+                        return
+                    }
                     headsetToggleActive = false
                     pttCallback?.invoke(false)
+                    updatePlaybackState()
+                }
+
+                override fun onSkipToNext() {
+                    if (isCapturingButton()) {
+                        captureButton(this@IntercomAudioService, KeyEvent.KEYCODE_MEDIA_NEXT)
+                        return
+                    }
+                    if (getMappedKeyCode(this@IntercomAudioService, ACTION_NEXT_CHANNEL) ==
+                        KeyEvent.KEYCODE_MEDIA_NEXT
+                    ) {
+                        channelStepCallback?.invoke(1)
+                    }
+                }
+
+                override fun onSkipToPrevious() {
+                    if (isCapturingButton()) {
+                        captureButton(this@IntercomAudioService, KeyEvent.KEYCODE_MEDIA_PREVIOUS)
+                        return
+                    }
+                    if (getMappedKeyCode(this@IntercomAudioService, ACTION_PREVIOUS_CHANNEL) ==
+                        KeyEvent.KEYCODE_MEDIA_PREVIOUS
+                    ) {
+                        channelStepCallback?.invoke(-1)
+                    }
                 }
 
                 override fun onStop() {
+                    headsetToggleActive = false
                     pttCallback?.invoke(false)
+                    updatePlaybackState()
                 }
             })
             isActive = true
         }
+        updatePlaybackState()
+    }
+
+    // Without a PlaybackState Android does not treat this session as the
+    // media-button target and Bluetooth presses go elsewhere (or nowhere).
+    private fun updatePlaybackState() {
+        val state = if (headsetToggleActive || headsetPttDown) {
+            PlaybackState.STATE_PLAYING
+        } else {
+            PlaybackState.STATE_PAUSED
+        }
+        mediaSession?.setPlaybackState(
+            PlaybackState.Builder()
+                .setState(state, 0L, if (state == PlaybackState.STATE_PLAYING) 1f else 0f)
+                .setActions(
+                    PlaybackState.ACTION_PLAY or
+                        PlaybackState.ACTION_PAUSE or
+                        PlaybackState.ACTION_PLAY_PAUSE or
+                        PlaybackState.ACTION_SKIP_TO_NEXT or
+                        PlaybackState.ACTION_SKIP_TO_PREVIOUS or
+                        PlaybackState.ACTION_STOP
+                )
+                .build()
+        )
     }
 
     private fun createNotificationChannel() {
@@ -219,7 +305,7 @@ class IntercomAudioService : Service() {
                 "Intercom session",
                 NotificationManager.IMPORTANCE_LOW
             ).apply {
-                description = "Keeps the active local intercom session available while the screen is off."
+                description = "Keeps the active MGOnAir session available while the screen is off."
                 setShowBadge(false)
             }
             getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
@@ -238,7 +324,7 @@ class IntercomAudioService : Service() {
         }
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
-            .setContentTitle("Local Intercom active")
+            .setContentTitle("MGOnAir active")
             .setContentText("Listening on the selected channel")
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setPriority(NotificationCompat.PRIORITY_LOW)
@@ -283,6 +369,7 @@ class IntercomAudioService : Service() {
         const val ACTION_STOP = "com.localintercom.app.action.STOP_AUDIO"
         const val BLUETOOTH_PTT_MODE_PRESS_HOLD = "press_hold"
         const val BLUETOOTH_PTT_MODE_TOGGLE = "toggle"
+        const val BLUETOOTH_PTT_MODE_AUTO = "auto"
         private const val PREFERENCES_NAME = "intercom_preferences"
         private const val KEY_BLUETOOTH_PTT_MODE = "bluetooth_ptt_mode"
         const val ACTION_PTT = "ptt"
@@ -380,6 +467,21 @@ class IntercomAudioService : Service() {
 
         private fun isCapturingButton(): Boolean = captureTarget != null
 
+        fun isCapturing(): Boolean = captureTarget != null
+
+        fun captureExternalKey(context: Context, keyCode: Int): Boolean {
+            if (captureTarget == null) return false
+            if (keyCode == KeyEvent.KEYCODE_VOLUME_UP ||
+                keyCode == KeyEvent.KEYCODE_VOLUME_DOWN ||
+                keyCode == KeyEvent.KEYCODE_VOLUME_MUTE
+            ) {
+                // Volume keys are handled by the system and cannot be mapped.
+                return false
+            }
+            captureButton(context, keyCode)
+            return true
+        }
+
         private fun captureButton(context: Context, keyCode: Int) {
             val target = captureTarget ?: return
             captureTarget = null
@@ -395,13 +497,20 @@ class IntercomAudioService : Service() {
         fun getBluetoothPttMode(context: Context): String =
             context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
                 .getString(KEY_BLUETOOTH_PTT_MODE, BLUETOOTH_PTT_MODE_PRESS_HOLD)
-                ?.takeIf { it == BLUETOOTH_PTT_MODE_TOGGLE }
+                ?.takeIf { it == BLUETOOTH_PTT_MODE_TOGGLE || it == BLUETOOTH_PTT_MODE_AUTO }
                 ?: BLUETOOTH_PTT_MODE_PRESS_HOLD
 
         fun setBluetoothPttMode(context: Context, mode: String) {
-            require(mode == BLUETOOTH_PTT_MODE_PRESS_HOLD || mode == BLUETOOTH_PTT_MODE_TOGGLE)
+            require(
+                mode == BLUETOOTH_PTT_MODE_PRESS_HOLD ||
+                    mode == BLUETOOTH_PTT_MODE_TOGGLE ||
+                    mode == BLUETOOTH_PTT_MODE_AUTO
+            )
             headsetToggleActive = false
-            pttCallback?.invoke(false)
+            // Auto keeps the microphone open while in the room, so members
+            // whose earbuds have no detectable button can still talk, also
+            // with the app minimized (foreground service keeps it alive).
+            pttCallback?.invoke(mode == BLUETOOTH_PTT_MODE_AUTO)
             context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
                 .edit()
                 .putString(KEY_BLUETOOTH_PTT_MODE, mode)

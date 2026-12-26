@@ -127,11 +127,8 @@ internal class KtorRoomServer(
                 reject(socket, "room_not_found", "This room ID does not match the selected room.")
                 return
             }
-            val suppliedToken = request.payload.optString("sessionToken")
-            if (!RoomRules.isSessionTokenValid(sessionToken, suppliedToken)) {
-                reject(socket, "invalid_token", "The room session token is invalid.")
-                return
-            }
+            // No session token: anyone on the local network with the app
+            // (or the web guest QR) may join; the host controls the room.
             val displayName = RoomRules.normalizeDisplayName(request.payload.optString("displayName"))
             if (displayName == null) {
                 reject(socket, "invalid_name", "Display name must be 2–24 characters.")

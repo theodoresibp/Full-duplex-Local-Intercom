@@ -1,0 +1,474 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>MGOnAir Web Guest</title>
+<link rel="icon" href="icon.png">
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: system-ui, -apple-system, sans-serif; margin: 0; min-height: 100dvh;
+    background: linear-gradient(160deg, #08264e, #006eb8); color: #fff;
+    display: flex; flex-direction: column; align-items: center; padding: 20px 16px 28px;
+  }
+  header { display: flex; align-items: center; gap: 12px; margin: 6px 0 4px; }
+  header img { width: 52px; height: 52px; border-radius: 12px; }
+  header h1 { font-size: 28px; margin: 0; }
+  header h1 .on { color: #78c8ff; }
+  .sub { color: #cfe4ff; margin: 2px 0 18px; text-align: center; font-size: 14px; }
+  .card {
+    background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.16);
+    border-radius: 18px; padding: 18px; width: 100%; max-width: 430px;
+  }
+  label { display: block; font-size: 13px; color: #cfe4ff; margin-bottom: 6px; }
+  input[type=text] {
+    width: 100%; padding: 13px 14px; border-radius: 12px; border: none;
+    font-size: 17px; margin-bottom: 14px;
+  }
+  button {
+    border: none; border-radius: 12px; padding: 13px 16px; font-size: 16px;
+    font-weight: 600; cursor: pointer;
+  }
+  .primary { background: #e5322d; color: #fff; width: 100%; }
+  .primary:disabled { opacity: .55; }
+  .ghost { background: rgba(255,255,255,.14); color: #fff; }
+  #status { min-height: 20px; font-size: 14px; color: #ffe1a8; margin-top: 12px; text-align: center; }
+  .hidden { display: none !important; }
+  .channels { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 14px; }
+  .channels button { background: rgba(255,255,255,.14); color: #fff; padding: 9px 13px; font-size: 14px; }
+  .channels button.active { background: #fff; color: #0a3a6e; }
+  ul#members { list-style: none; margin: 0 0 8px; padding: 0; }
+  ul#members li {
+    display: flex; justify-content: space-between; padding: 9px 4px;
+    border-bottom: 1px solid rgba(255,255,255,.12); font-size: 15px;
+  }
+  ul#members .ch { color: #9fd0ff; font-size: 13px; }
+  ul#members li.me { font-weight: 700; }
+  #ptt {
+    margin-top: 18px; width: 190px; height: 190px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #ff7a72, #e5322d 65%);
+    color: #fff; font-size: 20px; font-weight: 800; line-height: 1.25;
+    box-shadow: 0 12px 34px rgba(0,0,0,.35); touch-action: none; user-select: none;
+    -webkit-user-select: none;
+  }
+  #ptt.talking { background: radial-gradient(circle at 35% 30%, #ffb3ad, #ff3b30 65%); transform: scale(.97); }
+  #ptt small { display: block; font-size: 12px; font-weight: 600; opacity: .9; }
+  .row { display: flex; gap: 10px; margin-top: 16px; width: 100%; max-width: 430px; }
+  .row button { flex: 1; }
+  .hint { color: #cfe4ff; font-size: 13px; text-align: center; margin-top: 14px; max-width: 430px; }
+</style>
+</head>
+<body>
+<header>
+  <img src="icon.png" alt="">
+  <h1>MG<span class="on">OnAir</span></h1>
+</header>
+<p class="sub" id="roomLabel">Intercom multimedia GKJ Gandaria</p>
+
+<section class="card" id="joinCard">
+  <label for="name">Nama kamu</label>
+  <input type="text" id="name" maxlength="24" autocomplete="name" placeholder="mis. Theo">
+  <button class="primary" id="joinBtn">Join room</button>
+  <div id="status"></div>
+</section>
+
+<section class="card hidden" id="roomCard">
+  <label>Channel</label>
+  <div class="channels" id="channels"></div>
+  <label>Peserta</label>
+  <ul id="members"></ul>
+</section>
+
+<button id="ptt" class="hidden">TAHAN<small>untuk bicara</small></button>
+
+<div class="row hidden" id="roomActions">
+  <button class="ghost" id="lockBtn">Mode Auto: mati</button>
+  <button class="ghost" id="leaveBtn">Keluar</button>
+</div>
+
+<p class="hint hidden" id="hint">Biarkan halaman ini terbuka dan layar menyala selama bertugas.
+Suara hanya terdengar dari peserta di channel yang sama. Mode Auto membuat mic selalu
+terbuka tanpa menahan tombol; pakai earphone supaya tidak feedback. Peredam suara latar
+dan voice gate aktif otomatis.</p>
+
+<script>
+'use strict';
+
+const CHANNELS = [
+  ['general', 'General'], ['team_a', 'Team A'], ['team_b', 'Team B'],
+  ['security', 'Security'], ['emergency', 'Emergency'],
+];
+const params = new URLSearchParams(location.search);
+const token = params.get('token') || '';
+
+const els = Object.fromEntries(
+  ['name','joinBtn','status','joinCard','roomCard','channels','members','ptt',
+   'roomActions','lockBtn','leaveBtn','hint','roomLabel']
+    .map((id) => [id, document.getElementById(id)])
+);
+els.name.value = localStorage.getItem('mgonair-name') || '';
+
+let socket = null;
+let myId = null;
+let myChannel = 'general';
+let members = [];
+let localStream = null;
+let micTrack = null;
+let micLocked = localStorage.getItem('mgonair-auto') === '1';
+// Voice gate state, mirroring the Android app: background sound below the
+// speech threshold mutes the track, speech reopens it immediately.
+let gateOpen = true;
+let noiseFloorDb = -60;
+let lastSpeechAt = 0;
+let analyser = null;
+let gateTimer = null;
+let pttHeld = false;
+let wakeLock = null;
+let reconnectAttempts = 0;
+let leaving = false;
+/** memberId -> { pc, audio, pendingIce: [] } */
+const peers = new Map();
+
+function setStatus(text) { els.status.textContent = text || ''; }
+
+function envelope(event, payload) {
+  return JSON.stringify({
+    version: 1, event,
+    requestId: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()),
+    payload: payload || {},
+  });
+}
+
+function send(event, payload) {
+  if (socket && socket.readyState === WebSocket.OPEN) socket.send(envelope(event, payload));
+}
+
+function channelLabel(id) {
+  const found = CHANNELS.find(([key]) => key === id);
+  return found ? found[1] : id;
+}
+
+function renderChannels() {
+  els.channels.innerHTML = '';
+  for (const [id, label] of CHANNELS) {
+    const button = document.createElement('button');
+    button.textContent = label;
+    button.className = id === myChannel ? 'active' : '';
+    button.onclick = () => send('channel_changed', { channelId: id });
+    els.channels.appendChild(button);
+  }
+}
+
+function renderMembers() {
+  els.members.innerHTML = '';
+  for (const member of members) {
+    const li = document.createElement('li');
+    if (member.id === myId) li.className = 'me';
+    const name = document.createElement('span');
+    name.textContent = member.displayName + (member.id === myId ? ' (kamu)' : '');
+    const ch = document.createElement('span');
+    ch.className = 'ch';
+    ch.textContent = channelLabel(member.channelId);
+    li.append(name, ch);
+    els.members.appendChild(li);
+  }
+}
+
+function applyListening() {
+  for (const member of members) {
+    const peer = peers.get(member.id);
+    if (peer && peer.audio) peer.audio.muted = member.channelId !== myChannel;
+  }
+}
+
+function applyMic() {
+  const talking = micLocked || pttHeld;
+  if (micTrack) micTrack.enabled = talking && gateOpen;
+  els.ptt.classList.toggle('talking', talking);
+  els.ptt.firstChild.textContent = talking ? 'BICARA' : 'TAHAN';
+}
+
+function startVoiceGate(stream) {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    // Analyse a clone so muting the sent track never starves the gate.
+    const source = ctx.createMediaStreamSource(new MediaStream([stream.getAudioTracks()[0].clone()]));
+    analyser = ctx.createAnalyser();
+    analyser.fftSize = 1024;
+    source.connect(analyser);
+  } catch { return; }
+  const buffer = new Float32Array(analyser.fftSize);
+  gateTimer = setInterval(() => {
+    if (!micLocked && !pttHeld) return;
+    analyser.getFloatTimeDomainData(buffer);
+    let sum = 0;
+    for (const sample of buffer) sum += sample * sample;
+    const rmsDb = 10 * Math.log10(sum / buffer.length + 1e-12);
+    const now = Date.now();
+    const openThreshold = Math.max(-46, noiseFloorDb + 10);
+    const closeThreshold = Math.max(-52, noiseFloorDb + 6);
+    if (rmsDb >= openThreshold) {
+      lastSpeechAt = now;
+      if (!gateOpen) { gateOpen = true; applyMic(); }
+    } else {
+      if (rmsDb < noiseFloorDb + 6) {
+        noiseFloorDb = Math.min(-45, Math.max(-70, noiseFloorDb * 0.995 + rmsDb * 0.005));
+      }
+      if (gateOpen && rmsDb < closeThreshold && now - lastSpeechAt > 450) {
+        gateOpen = false;
+        applyMic();
+      }
+    }
+  }, 50);
+}
+
+function ensurePeer(member) {
+  if (member.id === myId || peers.has(member.id)) return peers.get(member.id);
+  const pc = new RTCPeerConnection({ iceServers: [] });
+  const peer = { pc, audio: null, pendingIce: [] };
+  peers.set(member.id, peer);
+
+  if (micTrack) pc.addTrack(micTrack, localStream);
+
+  pc.onicecandidate = (event) => {
+    if (!event.candidate) return;
+    send('signaling', {
+      toMemberId: member.id,
+      signalType: 'ice_candidate',
+      data: {
+        candidate: event.candidate.candidate,
+        sdpMid: event.candidate.sdpMid,
+        sdpMLineIndex: event.candidate.sdpMLineIndex,
+      },
+    });
+  };
+  pc.ontrack = (event) => {
+    if (!peer.audio) {
+      peer.audio = document.createElement('audio');
+      peer.audio.autoplay = true;
+      peer.audio.playsInline = true;
+      document.body.appendChild(peer.audio);
+    }
+    peer.audio.srcObject = event.streams[0];
+    peer.audio.muted = member.channelId !== myChannel;
+    peer.audio.play().catch(() => {});
+  };
+  pc.onconnectionstatechange = () => {
+    if (['failed', 'closed'].includes(pc.connectionState)) closePeer(member.id);
+  };
+
+  // Same glare rule as Android: the lexicographically lower member ID offers.
+  if (myId < member.id) {
+    pc.onnegotiationneeded = async () => {
+      try {
+        const offer = await pc.createOffer();
+        await pc.setLocalDescription(offer);
+        send('signaling', {
+          toMemberId: member.id, signalType: 'offer',
+          data: { sdp: pc.localDescription.sdp },
+        });
+      } catch { /* peer may have left mid-negotiation */ }
+    };
+  }
+  return peer;
+}
+
+function closePeer(memberId) {
+  const peer = peers.get(memberId);
+  if (!peer) return;
+  peers.delete(memberId);
+  try { peer.pc.close(); } catch {}
+  if (peer.audio) peer.audio.remove();
+}
+
+async function handleSignal(payload) {
+  const member = members.find((m) => m.id === payload.fromMemberId);
+  if (!member) return;
+  const peer = ensurePeer(member);
+  const pc = peer.pc;
+  try {
+    if (payload.signalType === 'offer') {
+      await pc.setRemoteDescription({ type: 'offer', sdp: payload.data.sdp });
+      for (const ice of peer.pendingIce.splice(0)) await pc.addIceCandidate(ice).catch(() => {});
+      const answer = await pc.createAnswer();
+      await pc.setLocalDescription(answer);
+      send('signaling', {
+        toMemberId: member.id, signalType: 'answer',
+        data: { sdp: pc.localDescription.sdp },
+      });
+    } else if (payload.signalType === 'answer') {
+      await pc.setRemoteDescription({ type: 'answer', sdp: payload.data.sdp });
+      for (const ice of peer.pendingIce.splice(0)) await pc.addIceCandidate(ice).catch(() => {});
+    } else if (payload.signalType === 'ice_candidate') {
+      const ice = {
+        candidate: payload.data.candidate,
+        sdpMid: payload.data.sdpMid,
+        sdpMLineIndex: payload.data.sdpMLineIndex,
+      };
+      if (pc.remoteDescription) await pc.addIceCandidate(ice).catch(() => {});
+      else peer.pendingIce.push(ice);
+    }
+  } catch { /* stale signal from a peer that already left */ }
+}
+
+function applyRoomState(room) {
+  members = room.members || [];
+  const me = members.find((m) => m.id === myId);
+  if (me) myChannel = me.channelId;
+  els.roomLabel.textContent = `${room.roomName} · host ${room.hostName} · ${members.length} peserta`;
+  const present = new Set(members.map((m) => m.id));
+  for (const id of [...peers.keys()]) if (!present.has(id)) closePeer(id);
+  for (const member of members) ensurePeer(member);
+  renderChannels();
+  renderMembers();
+  applyListening();
+}
+
+function connect(displayName, restoreMemberId) {
+  const scheme = location.protocol === 'https:' ? 'wss' : 'ws';
+  socket = new WebSocket(`${scheme}://${location.host}/room`);
+
+  socket.onopen = () => {
+    const payload = { roomId: '', displayName, sessionToken: token };
+    if (restoreMemberId) payload.memberId = restoreMemberId;
+    send('join_request', payload);
+  };
+
+  socket.onmessage = (event) => {
+    let message;
+    try { message = JSON.parse(event.data); } catch { return; }
+    const payload = message.payload || {};
+    switch (message.event) {
+      case 'join_accepted':
+        myId = payload.memberId;
+        reconnectAttempts = 0;
+        els.joinCard.classList.add('hidden');
+        els.roomCard.classList.remove('hidden');
+        els.ptt.classList.remove('hidden');
+        els.roomActions.classList.remove('hidden');
+        els.hint.classList.remove('hidden');
+        applyRoomState(payload.room);
+        break;
+      case 'join_rejected':
+        if (payload.reason === 'unknown_member' && restoreMemberId) {
+          // Server already dropped our old roster entry; join fresh.
+          socket.close();
+          connect(displayName, null);
+        } else {
+          setStatus(payload.message || 'Gagal join room.');
+          els.joinBtn.disabled = false;
+          leaving = true;
+          socket.close();
+        }
+        break;
+      case 'room_state':
+        if (payload.status === 'closed') {
+          setStatus('Room ditutup oleh host.');
+          leave(false);
+        } else {
+          applyRoomState(payload);
+        }
+        break;
+      case 'signaling':
+        handleSignal(payload);
+        break;
+      default:
+        break; // member_joined/left/rejoined arrive with a fresh room_state
+    }
+  };
+
+  socket.onclose = () => {
+    if (leaving || !myId) return;
+    if (reconnectAttempts >= 10) {
+      setStatus('Koneksi ke host putus. Muat ulang halaman untuk join lagi.');
+      leave(false);
+      return;
+    }
+    reconnectAttempts += 1;
+    setStatus('Koneksi putus, menyambung lagi…');
+    els.joinCard.classList.remove('hidden');
+    setTimeout(() => connect(displayName, myId), 2000);
+  };
+}
+
+async function join() {
+  const displayName = els.name.value.trim();
+  if (displayName.length < 2) { setStatus('Isi nama dulu (minimal 2 huruf).'); return; }
+  els.joinBtn.disabled = true;
+  setStatus('Meminta izin mikrofon…');
+  try {
+    localStream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+      video: false,
+    });
+  } catch {
+    setStatus('Mikrofon tidak diizinkan. Izinkan mikrofon untuk situs ini di Safari, lalu coba lagi.');
+    els.joinBtn.disabled = false;
+    return;
+  }
+  micTrack = localStream.getAudioTracks()[0];
+  micTrack.enabled = false;
+  gateOpen = true;
+  lastSpeechAt = Date.now();
+  startVoiceGate(localStream);
+  els.lockBtn.textContent = `Mode Auto: ${micLocked ? 'nyala' : 'mati'}`;
+  applyMic();
+  localStorage.setItem('mgonair-name', displayName);
+  leaving = false;
+  setStatus('Menyambung ke room…');
+  try { wakeLock = await navigator.wakeLock?.request('screen'); } catch {}
+  connect(displayName, null);
+}
+
+function leave(notifyServer = true) {
+  leaving = true;
+  if (notifyServer) send('leave_room', {});
+  if (socket) socket.close();
+  for (const id of [...peers.keys()]) closePeer(id);
+  if (localStream) localStream.getTracks().forEach((track) => track.stop());
+  if (wakeLock) wakeLock.release().catch(() => {});
+  myId = null;
+  members = [];
+  pttHeld = false;
+  if (gateTimer) { clearInterval(gateTimer); gateTimer = null; }
+  analyser = null;
+  els.roomCard.classList.add('hidden');
+  els.ptt.classList.add('hidden');
+  els.roomActions.classList.add('hidden');
+  els.hint.classList.add('hidden');
+  els.joinCard.classList.remove('hidden');
+  els.joinBtn.disabled = false;
+}
+
+els.joinBtn.onclick = join;
+els.leaveBtn.onclick = () => leave(true);
+els.lockBtn.onclick = () => {
+  micLocked = !micLocked;
+  localStorage.setItem('mgonair-auto', micLocked ? '1' : '0');
+  els.lockBtn.textContent = `Mode Auto: ${micLocked ? 'nyala' : 'mati'}`;
+  gateOpen = true;
+  lastSpeechAt = Date.now();
+  applyMic();
+};
+els.ptt.addEventListener('pointerdown', (event) => {
+  event.preventDefault();
+  els.ptt.setPointerCapture(event.pointerId);
+  pttHeld = true;
+  applyMic();
+});
+for (const type of ['pointerup', 'pointercancel']) {
+  els.ptt.addEventListener(type, () => { pttHeld = false; applyMic(); });
+}
+els.ptt.addEventListener('contextmenu', (event) => event.preventDefault());
+document.addEventListener('visibilitychange', async () => {
+  if (document.visibilityState === 'visible' && myId && !wakeLock) {
+    try { wakeLock = await navigator.wakeLock?.request('screen'); } catch {}
+  }
+});
+if (location.protocol !== 'https:' && location.hostname !== 'localhost') {
+  setStatus('Halaman ini dibuka lewat HTTP, mikrofon Safari tidak akan jalan. Pakai link HTTPS dari QR operator.');
+}
+</script>
+</body>
+</html>

@@ -4,7 +4,11 @@ import android.Manifest
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.net.Uri
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
+import android.widget.Toast
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.compose.foundation.Image
@@ -59,6 +63,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.localintercom.app.data.audio.AudioProcessingSettings
 import com.localintercom.app.domain.model.DiscoveredRoom
 import com.localintercom.app.domain.model.IntercomChannels
 import com.localintercom.app.domain.model.RoomConnectionStatus
@@ -149,7 +154,7 @@ private fun RoomSetupScreen(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("Local Intercom", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+        Text("MGOnAir", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         Text("Create a room or join a room on your local Wi-Fi network.")
 
         OutlinedTextField(
@@ -198,14 +203,6 @@ private fun RoomSetupScreen(
             )
         }
         if (state.discoveredRooms.isNotEmpty()) {
-            OutlinedTextField(
-                value = state.sessionToken,
-                onValueChange = viewModel::onSessionTokenChanged,
-                label = { Text("Room session token") },
-                visualTransformation = PasswordVisualTransformation(),
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
             Button(
                 onClick = onJoinSelectedRoom,
                 enabled = !state.isBusy && state.selectedRoom != null && state.selectedRoom.status != RoomStatus.FULL,
@@ -215,39 +212,23 @@ private fun RoomSetupScreen(
             }
         }
 
-        HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-        Text("Join by IP address", style = MaterialTheme.typography.titleLarge)
-        Text("Use the host IP, port, and session token shown on the host device.")
-        OutlinedTextField(
-            value = state.manualHostAddress,
-            onValueChange = viewModel::onManualHostChanged,
-            label = { Text("Host IP address") },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
-            modifier = Modifier.fillMaxWidth()
-        )
-        OutlinedTextField(
-            value = state.manualPort,
-            onValueChange = viewModel::onManualPortChanged,
-            label = { Text("Port") },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            modifier = Modifier.fillMaxWidth()
-        )
-        OutlinedTextField(
-            value = state.sessionToken,
-            onValueChange = viewModel::onSessionTokenChanged,
-            label = { Text("Room session token") },
-            visualTransformation = PasswordVisualTransformation(),
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth()
-        )
-        Button(
-            onClick = onJoinManualRoom,
-            enabled = !state.isBusy,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("Join using IP")
+        if (state.pendingInviteHost != null) {
+            Card {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text("Invitation received", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text("Enter your name above, then join the room. Make sure you are on the same Wi-Fi as the host.")
+                    Button(
+                        onClick = onJoinManualRoom,
+                        enabled = !state.isBusy,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Join room")
+                    }
+                }
+            }
         }
 
         state.message?.let { MessageText(it) }
@@ -288,6 +269,7 @@ private fun ActiveRoomScreen(room: RoomSession, state: RoomScreenState, viewMode
         Text("Connection: ${room.connectionStatus.label()}", style = MaterialTheme.typography.titleMedium)
         Text("Host: ${room.hostName}")
         BluetoothPttModeSettings()
+        AudioProcessingSettingsPanel()
         Text("Members: ${room.members.size}/10 · ${room.status.label()}")
         Text("Host address: ${room.hostAddress.endpoint(room.port)}", style = MaterialTheme.typography.bodyMedium)
         Text(state.discoveryState.message, style = MaterialTheme.typography.bodySmall)
@@ -304,7 +286,6 @@ private fun ActiveRoomScreen(room: RoomSession, state: RoomScreenState, viewMode
                             .authority("join")
                             .appendQueryParameter("host", room.hostAddress)
                             .appendQueryParameter("port", room.port.toString())
-                            .appendQueryParameter("token", room.joinToken.orEmpty())
                             .build()
                             .toString()
                     }
@@ -313,22 +294,23 @@ private fun ActiveRoomScreen(room: RoomSession, state: RoomScreenState, viewMode
                     RoomInviteQrCode(inviteLink)
                     Text("Invitation link", style = MaterialTheme.typography.labelMedium)
                     SelectionContainer { Text(inviteLink, style = MaterialTheme.typography.bodySmall) }
-                    Text("Session token", style = MaterialTheme.typography.labelMedium)
-                    SelectableToken(room.joinToken.orEmpty())
+                    Button(onClick = {
+                        copyToClipboard(context, "MGOnAir invitation link", inviteLink)
+                    }) { Text("Copy link") }
                     Button(
                         onClick = {
                             val invite = """
-                                Join "${room.roomName}" on Local Intercom.
+                                Join "${room.roomName}" on MGOnAir.
 
                                 Open this invitation link:
                                 $inviteLink
 
-                                Connect to the same Wi-Fi, open the link, enter your display name, then tap Join.
-                                If the link does not open automatically, use the QR code while Local Intercom is installed.
+                                Connect to the same Wi-Fi as the host, enter your display name, then tap Join.
+                                If the link is not clickable (for example in WhatsApp), scan the QR code shown on the host device, or open MGOnAir and pick the room from "Rooms nearby".
                             """.trimIndent()
                             val sendIntent = Intent(Intent.ACTION_SEND).apply {
                                 type = "text/plain"
-                                putExtra(Intent.EXTRA_SUBJECT, "Local Intercom invitation: ${room.roomName}")
+                                putExtra(Intent.EXTRA_SUBJECT, "MGOnAir invitation: ${room.roomName}")
                                 putExtra(Intent.EXTRA_TEXT, invite)
                             }
                             context.startActivity(Intent.createChooser(sendIntent, "Share room invitation"))
@@ -395,6 +377,69 @@ private fun ActiveRoomScreen(room: RoomSession, state: RoomScreenState, viewMode
 }
 
 
+
+@Composable
+private fun AudioProcessingSettingsPanel() {
+    val context = LocalContext.current
+    var settings by remember {
+        mutableStateOf(AudioProcessingSettings.load(context))
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Audio processing", style = MaterialTheme.typography.titleMedium)
+        Text("Noise suppression helps reduce background noise. AGC keeps speech volume more consistent.", style = MaterialTheme.typography.bodySmall)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            FilterChip(
+                selected = settings.noiseSuppressionEnabled,
+                onClick = {
+                    settings = settings.copy(noiseSuppressionEnabled = true)
+                    AudioProcessingSettings.save(context, settings)
+                },
+                label = { Text("Noise reduction On") }
+            )
+            FilterChip(
+                selected = !settings.noiseSuppressionEnabled,
+                onClick = {
+                    settings = settings.copy(noiseSuppressionEnabled = false)
+                    AudioProcessingSettings.save(context, settings)
+                },
+                label = { Text("Off") }
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            FilterChip(
+                selected = settings.autoGainControlEnabled,
+                onClick = {
+                    settings = settings.copy(autoGainControlEnabled = true)
+                    AudioProcessingSettings.save(context, settings)
+                },
+                label = { Text("Auto gain On") }
+            )
+            FilterChip(
+                selected = !settings.autoGainControlEnabled,
+                onClick = {
+                    settings = settings.copy(autoGainControlEnabled = false)
+                    AudioProcessingSettings.save(context, settings)
+                },
+                label = { Text("Off") }
+            )
+        }
+        Text(
+            "Settings are saved on this phone and take effect after leaving and rejoining the room. Noise reduction strength is currently controlled by the Android/WebRTC audio engine; separate Low/Medium/High tuning is not exposed by this SDK.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
 @Composable
 private fun BluetoothPttModeSettings() {
     val context = LocalContext.current
@@ -441,12 +486,24 @@ private fun BluetoothPttModeSettings() {
                 },
                 label = { Text("Toggle") }
             )
+            FilterChip(
+                selected = selectedMode == IntercomAudioService.BLUETOOTH_PTT_MODE_AUTO,
+                onClick = {
+                    selectedMode = IntercomAudioService.BLUETOOTH_PTT_MODE_AUTO
+                    IntercomAudioService.setBluetoothPttMode(context, selectedMode)
+                },
+                label = { Text("Auto") }
+            )
         }
         Text(
-            if (selectedMode == IntercomAudioService.BLUETOOTH_PTT_MODE_PRESS_HOLD) {
-                "Hold the headset button to talk; release it to mute."
-            } else {
-                "Press once to talk; press again to mute."
+            when (selectedMode) {
+                IntercomAudioService.BLUETOOTH_PTT_MODE_PRESS_HOLD ->
+                    "Hold the headset button to talk; release it to mute."
+                IntercomAudioService.BLUETOOTH_PTT_MODE_TOGGLE ->
+                    "Press once to talk; press again to mute."
+                else ->
+                    "Auto: microphone stays on while you are in the room, no button needed. " +
+                        "Works with the app minimized. Use earphones to avoid feedback."
             },
             style = MaterialTheme.typography.bodySmall
         )
@@ -471,7 +528,7 @@ private fun BluetoothPttModeSettings() {
                 captureAction = null
             },
             title = { Text("Listen for button") },
-            text = { Text("Press the physical button on your wired or Bluetooth headset now. Only buttons forwarded to Android can be detected.") },
+            text = { Text("Press the physical button on your wired or Bluetooth headset now. Try the play/pause tap, or double/triple tap for next/previous. Volume buttons are handled by Android and cannot be mapped.") },
             confirmButton = {
                 TextButton(onClick = {
                     IntercomAudioService.cancelButtonCapture()
@@ -502,6 +559,12 @@ private fun MappingRow(context: android.content.Context, action: String, label: 
     }
 }
 
+
+private fun copyToClipboard(context: Context, label: String, value: String) {
+    val clipboard = context.getSystemService(ClipboardManager::class.java)
+    clipboard?.setPrimaryClip(ClipData.newPlainText(label, value))
+    Toast.makeText(context, "$label copied", Toast.LENGTH_SHORT).show()
+}
 
 private fun actionLabel(action: String): String = when (action) {
     IntercomAudioService.ACTION_PTT -> "PTT"
@@ -589,7 +652,7 @@ private fun RoomInviteQrCode(value: String) {
             ) {
                 Image(
                     bitmap = bitmap.asImageBitmap(),
-                    contentDescription = "QR code for joining this Local Intercom room",
+                    contentDescription = "QR code for joining this MGOnAir room",
                     modifier = Modifier.padding(12.dp).height(224.dp),
                     contentScale = ContentScale.Fit
                 )
