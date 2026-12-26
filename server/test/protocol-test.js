@@ -5,10 +5,9 @@ const WebSocket = require('ws');
 const assert = require('assert');
 
 const PORT = 18788;
-const TOKEN = 'test-token-0123456789abcdef0123456789abcdef';
 const server = spawn(process.execPath, ['server.js'], {
   cwd: require('path').join(__dirname, '..'),
-  env: { ...process.env, PORT: String(PORT), HTTPS_PORT: '18789', SESSION_TOKEN: TOKEN, ROOM_NAME: 'Test Room' },
+  env: { ...process.env, PORT: String(PORT), HTTPS_PORT: '18789', SESSION_TOKEN: '', ROOM_NAME: 'Test Room' },
   stdio: ['ignore', 'pipe', 'pipe'],
 });
 
@@ -44,17 +43,11 @@ function client() {
 (async () => {
   await new Promise((resolve) => server.stdout.on('data', resolve));
   try {
-    // Bad token is rejected.
-    const bad = client();
-    await bad.opened;
-    bad.send('join_request', { roomId: '', displayName: 'Penyusup', sessionToken: 'salah' });
-    const rejected = await bad.waitFor('join_rejected');
-    assert.strictEqual(rejected.payload.reason, 'invalid_token');
-
+    // No token needed by default; a stray token field is ignored.
     // Android guest joins.
     const android = client();
     await android.opened;
-    android.send('join_request', { roomId: '', displayName: 'Theo Android', sessionToken: TOKEN });
+    android.send('join_request', { roomId: '', displayName: 'Theo Android', sessionToken: '' });
     const androidAccepted = await android.waitFor('join_accepted');
     const androidId = androidAccepted.payload.memberId;
     assert.ok(androidId);
@@ -64,7 +57,7 @@ function client() {
     // Web guest (iPhone) joins; Android sees member_joined + room_state.
     const web = client();
     await web.opened;
-    web.send('join_request', { roomId: '', displayName: 'Sari iPhone', sessionToken: TOKEN });
+    web.send('join_request', { roomId: '', displayName: 'Sari iPhone', sessionToken: '' });
     const webAccepted = await web.waitFor('join_accepted');
     const webId = webAccepted.payload.memberId;
     assert.strictEqual(webAccepted.payload.room.members.length, 2);

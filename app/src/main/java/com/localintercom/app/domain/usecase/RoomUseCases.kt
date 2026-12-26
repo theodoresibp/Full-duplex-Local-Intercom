@@ -18,7 +18,6 @@ class JoinDiscoveredRoomUseCase(private val repository: RoomRepository) {
         val normalizedDisplayName = RoomRules.normalizeDisplayName(displayName)
             ?: throw IllegalArgumentException("Display name must be 2–24 characters.")
         require(host.status != com.localintercom.app.domain.model.RoomStatus.FULL) { "This room is full (6/6)." }
-        require(sessionToken.isNotBlank()) { "Enter the room session token shared by the host." }
         require(RoomRules.isValidIpAddress(host.hostAddress) && RoomRules.isValidPort(host.port)) {
             "The selected room has an invalid network address."
         }
@@ -32,7 +31,6 @@ class JoinManualRoomUseCase(private val repository: RoomRepository) {
             ?: throw IllegalArgumentException("Display name must be 2–24 characters.")
         require(RoomRules.isValidIpAddress(hostAddress)) { "Enter a valid IPv4 or IPv6 address." }
         require(RoomRules.isValidPort(port)) { "Port must be between 1 and 65535." }
-        require(sessionToken.isNotBlank()) { "Enter the room session token shared by the host." }
         repository.joinManualRoom(hostAddress.trim().removePrefix("[").removeSuffix("]"), port, normalizedDisplayName, sessionToken.trim())
     }
 }

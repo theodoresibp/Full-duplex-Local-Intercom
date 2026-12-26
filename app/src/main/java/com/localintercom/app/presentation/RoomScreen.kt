@@ -203,14 +203,6 @@ private fun RoomSetupScreen(
             )
         }
         if (state.discoveredRooms.isNotEmpty()) {
-            OutlinedTextField(
-                value = state.sessionToken,
-                onValueChange = viewModel::onSessionTokenChanged,
-                label = { Text("Room session token") },
-                visualTransformation = PasswordVisualTransformation(),
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
             Button(
                 onClick = onJoinSelectedRoom,
                 enabled = !state.isBusy && state.selectedRoom != null && state.selectedRoom.status != RoomStatus.FULL,
@@ -222,7 +214,7 @@ private fun RoomSetupScreen(
 
         HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
         Text("Join by IP address", style = MaterialTheme.typography.titleLarge)
-        Text("Use the host IP, port, and session token shown on the host device.")
+        Text("Use the host IP and port shown on the host device. No token needed.")
         // WhatsApp does not make localintercom:// links clickable, so let
         // guests paste the whole invitation text and parse it here.
         var pastedInvite by remember { mutableStateOf("") }
@@ -239,7 +231,7 @@ private fun RoomSetupScreen(
                 val host = uri?.getQueryParameter("host").orEmpty()
                 val port = uri?.getQueryParameter("port")?.toIntOrNull() ?: -1
                 val token = uri?.getQueryParameter("token").orEmpty()
-                if (host.isNotBlank() && port > 0 && token.isNotBlank()) {
+                if (host.isNotBlank() && port > 0) {
                     viewModel.applyRoomInvite(host, port, token)
                     pastedInvite = ""
                 }
@@ -263,14 +255,6 @@ private fun RoomSetupScreen(
             label = { Text("Port") },
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            modifier = Modifier.fillMaxWidth()
-        )
-        OutlinedTextField(
-            value = state.sessionToken,
-            onValueChange = viewModel::onSessionTokenChanged,
-            label = { Text("Room session token") },
-            visualTransformation = PasswordVisualTransformation(),
-            singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )
         Button(
@@ -336,7 +320,6 @@ private fun ActiveRoomScreen(room: RoomSession, state: RoomScreenState, viewMode
                             .authority("join")
                             .appendQueryParameter("host", room.hostAddress)
                             .appendQueryParameter("port", room.port.toString())
-                            .appendQueryParameter("token", room.joinToken.orEmpty())
                             .build()
                             .toString()
                     }
@@ -345,16 +328,9 @@ private fun ActiveRoomScreen(room: RoomSession, state: RoomScreenState, viewMode
                     RoomInviteQrCode(inviteLink)
                     Text("Invitation link", style = MaterialTheme.typography.labelMedium)
                     SelectionContainer { Text(inviteLink, style = MaterialTheme.typography.bodySmall) }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = {
-                            copyToClipboard(context, "MGOnAir session token", room.joinToken.orEmpty())
-                        }) { Text("Copy token") }
-                        Button(onClick = {
-                            copyToClipboard(context, "MGOnAir invitation link", inviteLink)
-                        }) { Text("Copy link") }
-                    }
-                    Text("Session token", style = MaterialTheme.typography.labelMedium)
-                    SelectableToken(room.joinToken.orEmpty())
+                    Button(onClick = {
+                        copyToClipboard(context, "MGOnAir invitation link", inviteLink)
+                    }) { Text("Copy link") }
                     Button(
                         onClick = {
                             val invite = """
@@ -367,7 +343,6 @@ private fun ActiveRoomScreen(room: RoomSession, state: RoomScreenState, viewMode
                                 If the link is not clickable (for example in WhatsApp), open MGOnAir and join manually:
                                 Host IP: ${room.hostAddress}
                                 Port: ${room.port}
-                                Session token: ${room.joinToken.orEmpty()}
                                 Or scan the QR code shown on the host device.
                             """.trimIndent()
                             val sendIntent = Intent(Intent.ACTION_SEND).apply {

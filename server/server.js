@@ -37,7 +37,10 @@ const CERT_FILE = process.env.CERT_FILE || path.join(__dirname, 'certs', 'cert.p
 const KEY_FILE = process.env.KEY_FILE || path.join(__dirname, 'certs', 'key.pem');
 
 const roomId = crypto.randomUUID();
-const sessionToken = process.env.SESSION_TOKEN || crypto.randomBytes(32).toString('hex');
+// No token by default: anyone on the local network with the app or the
+// web-guest QR may join, and the host controls the room manually.
+// Set SESSION_TOKEN only if a deployment really wants the old behaviour.
+const sessionToken = process.env.SESSION_TOKEN || '';
 
 /** memberId -> { id, displayName, isHost, channelId, socket } */
 const members = new Map();
@@ -90,6 +93,7 @@ function broadcastRoomState() {
 }
 
 function tokenValid(supplied) {
+  if (!sessionToken) return true;
   if (typeof supplied !== 'string' || supplied.length !== sessionToken.length) return false;
   return crypto.timingSafeEqual(Buffer.from(supplied), Buffer.from(sessionToken));
 }
@@ -265,8 +269,8 @@ function lanAddresses() {
 
 function joinUrls(host) {
   return {
-    web: `https://${host}:${HTTPS_PORT}/?token=${sessionToken}`,
-    android: `localintercom://join?host=${host}&port=${HTTP_PORT}&token=${sessionToken}`,
+    web: `https://${host}:${HTTPS_PORT}/${sessionToken ? `?token=${sessionToken}` : ''}`,
+    android: `localintercom://join?host=${host}&port=${HTTP_PORT}${sessionToken ? `&token=${sessionToken}` : ''}`,
   };
 }
 
@@ -296,8 +300,8 @@ async function operatorPage(host) {
   <div class="card"><h2>Android (aplikasi MGOnAir)</h2><img src="${androidQr}" alt="QR Android">
     <p>Scan dari kamera HP, atau cari room-nya di aplikasi.</p><code>${urls.android}</code></div>
 </div>
-<p class="members">Manual Android: IP <b>${host}</b> · port <b>${HTTP_PORT}</b> · token di QR/link di atas.<br>
-Halaman ini jangan dibagikan ke luar tim: link-nya berisi token room.</p>
+<p class="members">Manual Android: IP <b>${host}</b> · port <b>${HTTP_PORT}</b>, tanpa token.<br>
+Siapa pun di jaringan lokal yang punya aplikasi atau scan QR ini bisa join, jadi bagikan hanya ke tim.</p>
 <script>setTimeout(()=>location.reload(),15000)</script>
 </body></html>`;
 }

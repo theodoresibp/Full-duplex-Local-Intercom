@@ -55,12 +55,26 @@ internal class WebRtcAudioMesh(
     @Volatile private var pttActive: Boolean = false
     @Volatile private var closed: Boolean = false
 
+    // Voice gate: while transmitting, background sound below the speech
+    // threshold mutes the track so room noise does not reach the team.
+    // The noise floor adapts to the room; speech reopens the gate within
+    // one audio frame and a hangover keeps word endings intact.
+    @Volatile private var voiceGateEnabled: Boolean = true
+    @Volatile private var gateOpen: Boolean = true
+    @Volatile private var noiseFloorDb: Double = -60.0
+    @Volatile private var lastSpeechAtMs: Long = 0L
+
     init {
         WebRtcRuntime.initialize(appContext)
         val processingSettings = AudioProcessingSettings.load(appContext)
+        voiceGateEnabled = processingSettings.noiseSuppressionEnabled
         audioDeviceModule = JavaAudioDeviceModule.builder(appContext)
             .setUseHardwareAcousticEchoCanceler(true)
-            .setUseHardwareNoiseSuppressor(false)
+            // The phone vendor's noise suppressor was previously disabled;
+            // combined with WebRTC suppression and the voice gate it cuts
+            // far more background sound than the software path alone.
+            .setUseHardwareNoiseSuppressor(processingSettings.noiseSuppressionEnabled)
+            .setSamplesReadyCallback { samples -> onMicSamples(samples) }
             .createAudioDeviceModule()
         factory = PeerConnectionFactory.builder()
             .setAudioDeviceModule(audioDeviceModule)
@@ -114,7 +128,52 @@ internal class WebRtcAudioMesh(
     fun setPttActive(active: Boolean) {
         if (closed) return
         pttActive = active
-        localAudioTrack.setEnabled(active)
+        if (active) {
+            gateOpen = true
+            lastSpeechAtMs = System.currentTimeMillis()
+        }
+        applyTrackEnabled()
+    }
+
+    private fun applyTrackEnabled() {
+        if (closed) return
+        localAudioTrack.setEnabled(pttActive && (!voiceGateEnabled || gateOpen))
+    }
+
+    private fun onMicSamples(samples: JavaAudioDeviceModule.AudioSamples) {
+        if (!voiceGateEnabled || !pttActive || closed) return
+        val data = samples.data
+        if (data.size < 2) return
+        var sumSquares = 0.0
+        var count = 0
+        var i = 0
+        while (i + 1 < data.size) {
+            val sample = (data[i].toInt() and 0xFF) or (data[i + 1].toInt() shl 8)
+            val normalized = sample / 32768.0
+            sumSquares += normalized * normalized
+            count++
+            i += 2
+        }
+        if (count == 0) return
+        val rmsDb = 10.0 * kotlin.math.log10(sumSquares / count + 1e-12)
+        val now = System.currentTimeMillis()
+        val openThreshold = maxOf(-42.0, noiseFloorDb + 14.0)
+        val closeThreshold = maxOf(-48.0, noiseFloorDb + 9.0)
+        if (rmsDb >= openThreshold) {
+            lastSpeechAtMs = now
+            if (!gateOpen) {
+                gateOpen = true
+                applyTrackEnabled()
+            }
+        } else {
+            // Track the room noise floor slowly so thresholds follow the
+            // environment instead of a fixed guess.
+            noiseFloorDb = (noiseFloorDb * 0.98 + rmsDb * 0.02).coerceIn(-70.0, -35.0)
+            if (gateOpen && rmsDb < closeThreshold && now - lastSpeechAtMs > 450L) {
+                gateOpen = false
+                applyTrackEnabled()
+            }
+        }
     }
 
     fun handleSignal(fromMemberId: String, signalType: String, data: JSONObject) {
@@ -326,9 +385,13 @@ internal class WebRtcAudioMesh(
 
     private fun audioSourceConstraints(settings: AudioProcessingSettings) = MediaConstraints().apply {
         mandatory.add(MediaConstraints.KeyValuePair("googNoiseSuppression", settings.noiseSuppressionEnabled.toString()))
+        mandatory.add(MediaConstraints.KeyValuePair("googNoiseSuppression2", settings.noiseSuppressionEnabled.toString()))
         mandatory.add(MediaConstraints.KeyValuePair("googAutoGainControl", settings.autoGainControlEnabled.toString()))
         mandatory.add(MediaConstraints.KeyValuePair("googEchoCancellation", "true"))
+        mandatory.add(MediaConstraints.KeyValuePair("googEchoCancellation2", "true"))
+        mandatory.add(MediaConstraints.KeyValuePair("googDAEchoCancellation", "true"))
         mandatory.add(MediaConstraints.KeyValuePair("googHighpassFilter", "true"))
+        mandatory.add(MediaConstraints.KeyValuePair("googTypingNoiseDetection", settings.noiseSuppressionEnabled.toString()))
     }
 
     private fun audioConstraints() = MediaConstraints().apply {

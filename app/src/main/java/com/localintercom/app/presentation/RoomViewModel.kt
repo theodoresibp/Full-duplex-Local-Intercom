@@ -85,7 +85,7 @@ class RoomViewModel(private val repository: RoomRepository) : ViewModel() {
 
     fun applyRoomInvite(hostAddress: String, port: Int, token: String) {
         val normalizedHost = hostAddress.trim().removePrefix("[").removeSuffix("]")
-        if (normalizedHost.isBlank() || port !in 1..65535 || token.isBlank()) {
+        if (normalizedHost.isBlank() || port !in 1..65535) {
             showMessage("This invitation link is incomplete or invalid.")
             return
         }

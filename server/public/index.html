@@ -352,7 +352,6 @@ function connect(displayName, restoreMemberId) {
 async function join() {
   const displayName = els.name.value.trim();
   if (displayName.length < 2) { setStatus('Isi nama dulu (minimal 2 huruf).'); return; }
-  if (!token) { setStatus('Link undangan tidak lengkap. Scan QR dari halaman operator.'); return; }
   els.joinBtn.disabled = true;
   setStatus('Meminta izin mikrofon…');
   try {
