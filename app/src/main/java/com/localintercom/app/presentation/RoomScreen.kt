@@ -223,6 +223,32 @@ private fun RoomSetupScreen(
         HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
         Text("Join by IP address", style = MaterialTheme.typography.titleLarge)
         Text("Use the host IP, port, and session token shown on the host device.")
+        // WhatsApp does not make localintercom:// links clickable, so let
+        // guests paste the whole invitation text and parse it here.
+        var pastedInvite by remember { mutableStateOf("") }
+        OutlinedTextField(
+            value = pastedInvite,
+            onValueChange = { pastedInvite = it },
+            label = { Text("Paste invitation link or message") },
+            modifier = Modifier.fillMaxWidth()
+        )
+        Button(
+            onClick = {
+                val match = Regex("localintercom://join\\?\\S+").find(pastedInvite)
+                val uri = match?.let { runCatching { Uri.parse(it.value) }.getOrNull() }
+                val host = uri?.getQueryParameter("host").orEmpty()
+                val port = uri?.getQueryParameter("port")?.toIntOrNull() ?: -1
+                val token = uri?.getQueryParameter("token").orEmpty()
+                if (host.isNotBlank() && port > 0 && token.isNotBlank()) {
+                    viewModel.applyRoomInvite(host, port, token)
+                    pastedInvite = ""
+                }
+            },
+            enabled = pastedInvite.isNotBlank(),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Fill from pasted invitation")
+        }
         OutlinedTextField(
             value = state.manualHostAddress,
             onValueChange = viewModel::onManualHostChanged,
