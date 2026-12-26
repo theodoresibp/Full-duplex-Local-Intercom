@@ -137,7 +137,10 @@ internal class WebRtcAudioMesh(
 
     private fun applyTrackEnabled() {
         if (closed) return
-        localAudioTrack.setEnabled(pttActive && (!voiceGateEnabled || gateOpen))
+        localAudioTrack.setEnabled(pttActive)
+        localAudioTrack.setVolume(
+            if (!voiceGateEnabled || gateOpen) 1.0 else 0.0
+        )
     }
 
     private fun onMicSamples(samples: JavaAudioDeviceModule.AudioSamples) {
@@ -157,8 +160,8 @@ internal class WebRtcAudioMesh(
         if (count == 0) return
         val rmsDb = 10.0 * kotlin.math.log10(sumSquares / count + 1e-12)
         val now = System.currentTimeMillis()
-        val openThreshold = maxOf(-42.0, noiseFloorDb + 14.0)
-        val closeThreshold = maxOf(-48.0, noiseFloorDb + 9.0)
+        val openThreshold = maxOf(-46.0, noiseFloorDb + 10.0)
+        val closeThreshold = maxOf(-52.0, noiseFloorDb + 6.0)
         if (rmsDb >= openThreshold) {
             lastSpeechAtMs = now
             if (!gateOpen) {
@@ -166,9 +169,11 @@ internal class WebRtcAudioMesh(
                 applyTrackEnabled()
             }
         } else {
-            // Track the room noise floor slowly so thresholds follow the
-            // environment instead of a fixed guess.
-            noiseFloorDb = (noiseFloorDb * 0.98 + rmsDb * 0.02).coerceIn(-70.0, -35.0)
+            // Track the room noise floor slowly, and only from frames that
+            // are clearly background, so speech never raises the floor.
+            if (rmsDb < noiseFloorDb + 6.0) {
+                noiseFloorDb = (noiseFloorDb * 0.995 + rmsDb * 0.005).coerceIn(-70.0, -45.0)
+            }
             if (gateOpen && rmsDb < closeThreshold && now - lastSpeechAtMs > 450L) {
                 gateOpen = false
                 applyTrackEnabled()
