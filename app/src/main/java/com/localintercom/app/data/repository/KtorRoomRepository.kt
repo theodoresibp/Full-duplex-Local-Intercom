@@ -306,6 +306,11 @@ class KtorRoomRepository(context: Context) : RoomRepository {
         )
         audioMesh = newMesh
         newMesh.syncMembers(room.members, room.selectedChannelId)
+        if (IntercomAudioService.getBluetoothPttMode(appContext) ==
+            IntercomAudioService.BLUETOOTH_PTT_MODE_AUTO
+        ) {
+            newMesh.setPttActive(true)
+        }
         IntercomAudioService.start(appContext)
     }
 
@@ -325,7 +330,9 @@ class KtorRoomRepository(context: Context) : RoomRepository {
     }
 
     override fun setPttActive(active: Boolean) {
-        audioMesh?.setPttActive(active)
+        val autoMode = IntercomAudioService.getBluetoothPttMode(appContext) ==
+            IntercomAudioService.BLUETOOTH_PTT_MODE_AUTO
+        audioMesh?.setPttActive(if (autoMode && _activeRoom.value != null) true else active)
     }
 
     override suspend fun leaveRoom() {

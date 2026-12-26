@@ -1,4 +1,4 @@
-# Full-duplex Local Intercom
+# MGOnAir — Full-duplex Local Intercom
 
 Native Android intercom for a private Wi-Fi LAN, designed for up to ten participants per room. No cloud service, account, STUN, or TURN server is required for the intended same-LAN setup.
 
@@ -11,7 +11,7 @@ Native Android intercom for a private Wi-Fi LAN, designed for up to ten particip
 - Random 256-bit room session token; ten participants maximum including host.
 - Host-generated QR invitation and shareable `localintercom://join` deep link; invite data pre-fills the manual join fields while still requiring a participant display name and an explicit Join tap.
 - Participant roster cards show display name, host role, current channel, and connected presence.
-- Local Intercom speech-wave launcher icon.
+- MGOnAir launcher icon (GKJ Gandaria emblem) and app label.
 - Versioned room snapshots, member join/leave updates, and host heartbeat.
 - The host opens a local signaling connection too, so it participates in the same peer mesh as guests.
 

@@ -24,6 +24,7 @@ data class RoomScreenState(
     val sessionToken: String = "",
     val manualHostAddress: String = "",
     val manualPort: String = "",
+    val pendingInviteHost: String? = null,
     val selectedRoom: DiscoveredRoom? = null,
     val discoveredRooms: List<DiscoveredRoom> = emptyList(),
     val discoveryState: DiscoveryState = DiscoveryState(),
@@ -85,7 +86,7 @@ class RoomViewModel(private val repository: RoomRepository) : ViewModel() {
 
     fun applyRoomInvite(hostAddress: String, port: Int, token: String) {
         val normalizedHost = hostAddress.trim().removePrefix("[").removeSuffix("]")
-        if (normalizedHost.isBlank() || port !in 1..65535 || token.isBlank()) {
+        if (normalizedHost.isBlank() || port !in 1..65535) {
             showMessage("This invitation link is incomplete or invalid.")
             return
         }
@@ -94,8 +95,9 @@ class RoomViewModel(private val repository: RoomRepository) : ViewModel() {
                 manualHostAddress = normalizedHost,
                 manualPort = port.toString(),
                 sessionToken = token,
+                pendingInviteHost = normalizedHost,
                 selectedRoom = null,
-                message = "Invitation loaded. Enter your name, then tap Join using IP."
+                message = "Invitation loaded. Enter your name, then tap Join room."
             )
         }
     }

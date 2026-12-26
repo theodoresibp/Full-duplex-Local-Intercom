@@ -7,8 +7,11 @@
 - Mono audio track published directly to every peer; no audio relay or mixer on the room host.
 - WebRTC's built-in Opus audio codec and DTLS-SRTP media protection.
 - No STUN/TURN servers. Peer connections are configured for same-LAN host candidates and prefer Wi-Fi interfaces.
-- Hardware echo cancellation and noise suppression are enabled when supported by the Android device.
+- Hardware acoustic echo cancellation is requested when supported by the Android device.
+- Per-device audio preferences control noise suppression and automatic gain control (AGC). Noise suppression defaults on; AGC defaults on. The WebRTC audio source receives the corresponding legacy audio constraints, while the Android audio device module requests hardware noise suppression when enabled and falls back to WebRTC processing when hardware support is unavailable.
+- Noise suppression currently exposes On/Off only. The selected WebRTC Android SDK does not expose a supported Java API for tuning the native suppression intensity into Low/Medium/High presets. Do not present those levels as implemented until a native AudioProcessing configuration is added and validated.
 - PTT disables the local outgoing audio track until the user presses and holds the on-screen PTT surface or a supported headset media button.
+- Audio processing preferences are stored per device and are read when the WebRTC audio engine is created; changing them requires leaving and rejoining the room.
 
 The audio engine is implemented in code but its latency, codec behavior, and multi-device stability have not yet been measured on physical devices.
 

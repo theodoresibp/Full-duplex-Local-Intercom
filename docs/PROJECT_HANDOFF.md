@@ -186,3 +186,16 @@ On Windows:
 - Code commit for UI copy: `217b03602fc29f764df423e224a6b1c8052ae643`; test-plan commit: `024677cd78fbee45ac78e3fdc435080e009c178a`.
 - CI for the latest documentation head is pending at time of handoff (run `45643136550`); CI for the UI-copy commit is running (runs `45643117348` and `45643096733`). Check latest head CI before issuing a replacement APK.
 - Important behavior note: current PTT mode setting is shared for all mapped headset media keys, despite the legacy internal name `BluetoothPttMode`. Toggle is the proven setting for the user's wired inline-button test; do not assume all headsets support reliable press/release events.
+
+## Review update — 2026-12-24 (noise suppression and AGC)
+
+- Created isolated feature branch `feature/audio-noise-controls` from `feature/hybrid-connectivity-10-users`; do not merge without review.
+- Draft PR #3: https://github.com/theodoresibp/Full-duplex-Local-Intercom/pull/3 (base: `feature/hybrid-connectivity-10-users`).
+- Current feature head before this handoff note: `4152f2f88fd45cc2817d58b08564248f7abe8640`.
+- Added per-device persisted audio processing preferences in `AudioProcessingSettings.kt`: Noise Suppression defaults ON; Automatic Gain Control (AGC) defaults ON.
+- Added active-room UI controls for Noise Suppression and AGC. Settings are stored locally and take effect after leaving and rejoining the room because the WebRTC audio source is created with the room audio engine.
+- `WebRtcAudioMesh` now passes `googNoiseSuppression`, `googAutoGainControl`, `googEchoCancellation`, and `googHighpassFilter` audio-source constraints. Hardware noise suppression is not layered on top of the software processing path.
+- Important SDK limitation: current Android WebRTC integration exposes NS as enabled/disabled; no supported Java-level Low/Medium/High intensity control has been implemented. Do not show intensity presets as real until a native AudioProcessing configuration is added and tested.
+- CI run `51635534794` for head `4152f2f88fd45cc2817d58b08564248f7abe8640` completed successfully: unit tests and debug APK build succeeded. Artifact `local-intercom-debug-apk`, ID `17787772612`, was downloaded and extracted to `/mnt/data/local-intercom-audio-processing/app-debug.apk` in the assistant workspace.
+- No physical-device sound quality test has been performed for NS/AGC. Next test: install on POCO F5 and a second Android device; compare quiet room, AC/fan noise, nearby speech, church ambience, and soft speech. Check that NS does not clip quiet words and AGC does not pump background noise. Test with both built-in mic and wired/Bluetooth headsets.
+- Do not merge PR #3 until physical audio testing and review are complete. Existing connectivity branch / PR #2 remains separate.
