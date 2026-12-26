@@ -536,7 +536,7 @@ private fun BluetoothPttModeSettings() {
                 captureAction = null
             },
             title = { Text("Listen for button") },
-            text = { Text("Press the physical button on your wired or Bluetooth headset now. Only buttons forwarded to Android can be detected.") },
+            text = { Text("Press the physical button on your wired or Bluetooth headset now. Try the play/pause tap, or double/triple tap for next/previous. Volume buttons are handled by Android and cannot be mapped.") },
             confirmButton = {
                 TextButton(onClick = {
                     IntercomAudioService.cancelButtonCapture()

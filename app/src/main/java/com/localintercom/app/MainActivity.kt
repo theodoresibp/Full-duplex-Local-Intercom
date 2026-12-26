@@ -1,6 +1,8 @@
 package com.localintercom.app
 
 import android.os.Bundle
+import android.view.KeyEvent
+import com.localintercom.app.service.IntercomAudioService
 import android.content.Intent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -21,6 +23,15 @@ class MainActivity : ComponentActivity() {
             RoomApp(roomViewModel)
         }
     }
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 &&
+            IntercomAudioService.captureExternalKey(this, event.keyCode)
+        ) {
+            return true
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
