@@ -212,57 +212,23 @@ private fun RoomSetupScreen(
             }
         }
 
-        HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-        Text("Join by IP address", style = MaterialTheme.typography.titleLarge)
-        Text("Use the host IP and port shown on the host device. No token needed.")
-        // WhatsApp does not make localintercom:// links clickable, so let
-        // guests paste the whole invitation text and parse it here.
-        var pastedInvite by remember { mutableStateOf("") }
-        OutlinedTextField(
-            value = pastedInvite,
-            onValueChange = { pastedInvite = it },
-            label = { Text("Paste invitation link or message") },
-            modifier = Modifier.fillMaxWidth()
-        )
-        Button(
-            onClick = {
-                val match = Regex("localintercom://join\\?\\S+").find(pastedInvite)
-                val uri = match?.let { runCatching { Uri.parse(it.value) }.getOrNull() }
-                val host = uri?.getQueryParameter("host").orEmpty()
-                val port = uri?.getQueryParameter("port")?.toIntOrNull() ?: -1
-                val token = uri?.getQueryParameter("token").orEmpty()
-                if (host.isNotBlank() && port > 0) {
-                    viewModel.applyRoomInvite(host, port, token)
-                    pastedInvite = ""
+        if (state.pendingInviteHost != null) {
+            Card {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text("Invitation received", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text("Enter your name above, then join the room. Make sure you are on the same Wi-Fi as the host.")
+                    Button(
+                        onClick = onJoinManualRoom,
+                        enabled = !state.isBusy,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Join room")
+                    }
                 }
-            },
-            enabled = pastedInvite.isNotBlank(),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("Fill from pasted invitation")
-        }
-        OutlinedTextField(
-            value = state.manualHostAddress,
-            onValueChange = viewModel::onManualHostChanged,
-            label = { Text("Host IP address") },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
-            modifier = Modifier.fillMaxWidth()
-        )
-        OutlinedTextField(
-            value = state.manualPort,
-            onValueChange = viewModel::onManualPortChanged,
-            label = { Text("Port") },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            modifier = Modifier.fillMaxWidth()
-        )
-        Button(
-            onClick = onJoinManualRoom,
-            enabled = !state.isBusy,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("Join using IP")
+            }
         }
 
         state.message?.let { MessageText(it) }
@@ -339,11 +305,8 @@ private fun ActiveRoomScreen(room: RoomSession, state: RoomScreenState, viewMode
                                 Open this invitation link:
                                 $inviteLink
 
-                                Connect to the same Wi-Fi, open the link, enter your display name, then tap Join.
-                                If the link is not clickable (for example in WhatsApp), open MGOnAir and join manually:
-                                Host IP: ${room.hostAddress}
-                                Port: ${room.port}
-                                Or scan the QR code shown on the host device.
+                                Connect to the same Wi-Fi as the host, enter your display name, then tap Join.
+                                If the link is not clickable (for example in WhatsApp), scan the QR code shown on the host device, or open MGOnAir and pick the room from "Rooms nearby".
                             """.trimIndent()
                             val sendIntent = Intent(Intent.ACTION_SEND).apply {
                                 type = "text/plain"

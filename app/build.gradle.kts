@@ -11,8 +11,8 @@ android {
         applicationId = "com.localintercom.app"
         minSdk = 29
         targetSdk = 35
-        versionCode = 6
-        versionName = "0.2.4"
+        versionCode = 7
+        versionName = "0.2.5"
     }
 
     // Release signing credentials come from the environment (CI secrets or a
